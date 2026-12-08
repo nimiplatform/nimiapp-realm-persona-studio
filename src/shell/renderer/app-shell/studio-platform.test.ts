@@ -25,7 +25,8 @@ describe('studio Desktop-supervised protected boundary', () => {
     );
     const combined = `${studioPlatformSource}\n${bootstrapSource}`;
 
-    expect(bootstrapSource).toContain('createDesktopNimiAppSession');
+    expect(bootstrapSource).toContain('installNimiShellRuntimeBridge');
+    expect(bootstrapSource).toContain('mountStudio()');
     expect(studioPlatformSource).toContain('scope.signal.throwIfAborted()');
     expect(studioPlatformSource).toContain('REALM_PERSONA_STUDIO_APP_ID');
     expect(studioPlatformSource).toContain("reasonCode: STUDIO_CAPABILITY_UNAVAILABLE_REASON");

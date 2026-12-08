@@ -11,15 +11,19 @@ describe('studio managed-web Desktop carrier boundary', () => {
       'tsconfig.electron.json',
       'scripts/bundle-electron-preload.mjs',
       'scripts/run-electron-dev.mjs',
+      '.nimi/config/build-profile.yaml',
+      '.nimi/config/app-identity.yaml',
+      '.nimi/admission/submission.yaml',
+      '.nimi/contracts/scaffold-boundary.yaml',
     ]) {
       expect(existsSync(join(process.cwd(), removed)), removed).toBe(false);
     }
 
-    const buildProfile = readFileSync(join(process.cwd(), '.nimi/config/build-profile.yaml'), 'utf8');
-    expect(buildProfile).toContain('build_profile_ref: managed-web-pnpm-vite');
-    expect(buildProfile).toContain('desktop-universal:');
-    expect(buildProfile).toContain('payload_path: dist/renderer');
-    expect(buildProfile).toContain('runtime_entry: payload/index.html');
+    const manifestSource = readFileSync(join(process.cwd(), 'nimi.app.yaml'), 'utf8');
+    expect(manifestSource).toContain('schema_version: 2');
+    expect(manifestSource).toContain('carriers:');
+    expect(manifestSource).toContain('- managed-web');
+    expect(manifestSource).not.toContain('- native');
 
     const packageJson = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as {
       scripts?: Record<string, string>;

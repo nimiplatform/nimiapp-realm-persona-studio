@@ -1,9 +1,10 @@
 import { studioTestScope } from '../../../../test/studio-scope.js';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  classifyLocalImportMime, detectLocalAssetImportCapability, importLocalAssetFile,
+  classifyLocalImportMime, detectLocalAssetImportCapability, getLocalAssetImportCapability, importLocalAssetFile,
   loadLocalImportedAssetRecords, removeLocalImportedAsset, LOCAL_IMPORT_STORAGE_PATH, LOCAL_IMPORT_MAX_BYTES,
 } from './local-import-store.js';
+import type { StudioScope } from '../../app-shell/studio-scope.js';
 
 function setup() {
   let value: unknown = [];
@@ -77,5 +78,63 @@ describe('protected local asset import', () => {
     s.readJson.mockResolvedValueOnce({ value: [{ broken: true }] });
     expect(await removeLocalImportedAsset(studioTestScope, '01J00000000000000000000003', s.capability)).toEqual({ ok: false, failure: 'local-import-remove-failed' });
     expect((await loadLocalImportedAssetRecords(studioTestScope, s.capability)).records).toHaveLength(1);
+  });
+  it('routes getLocalAssetImportCapability artifact upload/read and storage to live scopeB after reconnect', async () => {
+    const setupClient = () => {
+      let value: unknown = [];
+      const media = new Map<string, { bytes: Uint8Array; mimeType: string; sizeBytes: number }>();
+      const upload = vi.fn(async (input: { bytes: Uint8Array; mimeType: string }) => {
+        const artifactId = `artifact-${media.size}`;
+        media.set(artifactId, { ...input, sizeBytes: input.bytes.byteLength });
+        return { artifactId, sizeBytes: input.bytes.byteLength, mimeType: input.mimeType };
+      });
+      const read = vi.fn(async (id: string) => {
+        const item = media.get(id);
+        if (!item) throw new Error('ARTIFACT_FORBIDDEN');
+        return item;
+      });
+      const writeJson = vi.fn(async (_path: string, next: unknown) => { value = structuredClone(next); });
+      const readJson = vi.fn(async () => ({ value: structuredClone(value) }));
+      const removeJson = vi.fn(async () => undefined);
+      return {
+        client: { ai: { artifacts: { upload, read } }, storage: { readJson, writeJson, removeJson } },
+        upload, read, writeJson, readJson,
+      };
+    };
+    const clientA = setupClient();
+    const clientB = setupClient();
+    const ctrlA = new AbortController();
+    const ctrlB = new AbortController();
+    let liveClient: unknown = clientA.client;
+    let liveSignal = ctrlA.signal;
+    const sessionScope = {
+      get client() { return liveClient; },
+      get signal() { return liveSignal; },
+      viewKey: 'view-reconnect',
+    } as StudioScope;
+
+    // Capability obtained on scopeA before disconnect.
+    const capability = getLocalAssetImportCapability(sessionScope);
+    expect(capability.available).toBe(true);
+
+    // Disconnect scopeA and reconnect to scopeB.
+    ctrlA.abort();
+    liveClient = clientB.client;
+    liveSignal = ctrlB.signal;
+
+    const file = {
+      name: 'reconnected.png',
+      type: 'image/png',
+      size: 3,
+      arrayBuffer: async () => new Uint8Array([4, 5, 6]).buffer,
+    } as File;
+    const imported = await importLocalAssetFile(sessionScope, file, capability);
+    expect(imported).toMatchObject({ ok: true, record: { title: 'reconnected.png', artifactId: 'artifact-0' } });
+    expect(clientA.upload).not.toHaveBeenCalled();
+    expect(clientA.read).not.toHaveBeenCalled();
+    expect(clientA.writeJson).not.toHaveBeenCalled();
+    expect(clientB.upload).toHaveBeenCalledTimes(1);
+    expect(clientB.read).toHaveBeenCalledTimes(1);
+    expect(clientB.writeJson).toHaveBeenCalledTimes(1);
   });
 });

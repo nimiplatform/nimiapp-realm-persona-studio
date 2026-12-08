@@ -33,7 +33,7 @@ it('ignores an old seed after leaving and reopening the same draft', async () =>
   hook.rerender({ draftKey: 'draft-a' });
   let second!: Promise<void>;
   await act(async () => { second = hook.result.current.runSeedGeneration(); await Promise.resolve(); });
-  const result: PersonaSeedGenerationResult = { ok: false, source: 'Nimi App Access ai.text.generateCandidate', failure: 'persona-seed-invalid-output', cause: { kind: 'seed-output-invalid' }, submitted: null };
+  const result: PersonaSeedGenerationResult = { ok: false, source: 'Nimi App Access ai.scenario.execute', failure: 'persona-seed-invalid-output', cause: { kind: 'seed-output-invalid' }, submitted: null };
   await act(async () => { old.resolve(result); await first; });
   expect(actions.setSeedResult).not.toHaveBeenCalled();
   expect(hook.result.current.isGeneratingSeed).toBe(true);
@@ -52,7 +52,7 @@ it('does not replace reopened owner text with an old description reroll', async 
   hook.rerender({ draftKey: 'draft-b' });
   hook.rerender({ draftKey: 'draft-a' });
   await act(async () => {
-    old.resolve({ ok: true, source: 'Nimi App Access ai.text.generateCandidate', description: 'Stale idea', submitted: { surfaceId: 'test', systemText: '', userText: '', params: { maxTokens: 10, temperature: 1, topP: 1 } }, runtime: {} });
+    old.resolve({ ok: true, source: 'Nimi App Access ai.scenario.execute', description: 'Stale idea', submitted: { surfaceId: 'test', systemText: '', userText: '', params: { maxTokens: 10, temperature: 1, topP: 1 } }, runtime: {} });
     await request;
   });
   expect(updateDraft).not.toHaveBeenCalled();

@@ -222,7 +222,7 @@ describe('app-local post schedule candidate', () => {
     }), baseInput);
 
     expect(proposal).toMatchObject({
-      source: 'Nimi App Access ai.text.generateCandidate',
+      source: 'Nimi App Access ai.scenario.execute',
       candidate: true,
       truthWrite: false,
       draftPatch: {

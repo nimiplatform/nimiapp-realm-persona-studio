@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function showDialog() {
-  render(<NimiThemeProvider accentPack="nimi-accent"><TooltipProvider><PersonaVisualIdentityDialog
+  render(<NimiThemeProvider><TooltipProvider><PersonaVisualIdentityDialog
     persona={{ ...ownerPersonaDetail(), avatarUrl: null }} open onClose={vi.fn()} onPersonaWrite={vi.fn()}
   /></TooltipProvider></NimiThemeProvider>);
 }

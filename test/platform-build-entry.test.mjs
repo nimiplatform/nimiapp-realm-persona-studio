@@ -10,7 +10,7 @@ for (const platform of ['web', 'mobile']) {
   test(`${platform} build starts from its remote session entry`, async () => {
     const result = await build({
       configFile: path.join(root, `vite.${platform}.config.ts`),
-      mode: platform === 'web' ? 'web-release' : platform,
+      mode: platform,
       logLevel: 'silent',
       build: { write: false, minify: false },
     });
@@ -21,5 +21,6 @@ for (const platform of ['web', 'mobile']) {
       .map(id => id.replaceAll('\\', '/'));
     assert.ok(modules.some(id => id.endsWith(`/src/shell/renderer/main.${platform}.tsx`)), `${platform} session entry was not bundled`);
     assert.ok(!modules.some(id => id.endsWith('/src/shell/renderer/main.tsx')), 'Desktop session entry leaked into the remote bundle');
+    assert.ok(!modules.some(id => id.includes('@nimiplatform/app-shell/runtime') || id.endsWith('/app-shell/dist/runtime.js')), '@nimiplatform/app-shell/runtime leaked into the remote bundle');
   });
 }

@@ -263,4 +263,104 @@ describe('Studio media candidate Nimi AI consumption', () => {
       message: 'Speech input is invalid.',
     });
   });
+
+  it('exercises the real SDK scenario-job adapter and Kit runners for image.generate and audio.synthesize', async () => {
+    const submittedSpecs: unknown[] = [];
+    const makeJob = (scenarioType: 'image-generate' | 'speech-synthesize', jobId: string, artifactId: string, mimeType: string) => ({
+      jobId,
+      scenarioType,
+      status: 'completed' as const,
+      progressPercent: 100,
+      progressCurrentStep: 1,
+      progressTotalSteps: 1,
+      reasonCode: '',
+      reasonDetail: '',
+      artifacts: [{
+        artifactId,
+        mimeType,
+        bytes: new Uint8Array(),
+        sizeBytes: 3,
+        sha256: '0123456789abcdef',
+        durationMs: 0,
+        width: scenarioType === 'image-generate' ? 1024 : 0,
+        height: scenarioType === 'image-generate' ? 1024 : 0,
+        sampleRateHz: scenarioType === 'speech-synthesize' ? 24000 : 0,
+        channels: scenarioType === 'speech-synthesize' ? 1 : 0,
+      }],
+      traceId: `trace-${jobId}`,
+      createdAt: null,
+      updatedAt: null,
+    });
+    const jobs = new Map([
+      ['job-image-real', makeJob('image-generate', 'job-image-real', 'artifact-image-real', 'image/png')],
+      ['job-voice-real', makeJob('speech-synthesize', 'job-voice-real', 'artifact-voice-real', 'audio/mpeg')],
+    ]);
+    const read = vi.fn(async (artifactId: string) => ({
+      bytes: Uint8Array.from([1, 2, 3]),
+      mimeType: artifactId.includes('voice') ? 'audio/mpeg' : 'image/png',
+      sizeBytes: 3,
+    }));
+    const client = {
+      ai: {
+        scenarioJobs: {
+          submit: vi.fn(async (spec: { type: string }) => {
+            submittedSpecs.push(spec);
+            const jobId = spec.type === 'speech-synthesize' ? 'job-voice-real' : 'job-image-real';
+            return { job: jobs.get(jobId)! };
+          }),
+          get: vi.fn(async (jobId: string) => ({
+            job: jobs.get(jobId)!,
+            asset: null,
+            voiceReference: null,
+          })),
+          subscribe: vi.fn(),
+          cancel: vi.fn(),
+          lookupSubmission: vi.fn(),
+        },
+        artifacts: { read },
+      },
+    } as unknown as Pick<NimiLocalAppClient, 'ai'>;
+
+    const runners = createStudioMediaCandidateRunners({ client });
+
+    await expect(runners.image({
+      surfaceId: 'realm-persona-studio.real-image',
+      capability: 'image.generate',
+      prompt: 'A quiet lighthouse portrait.',
+      aspectRatio: '1:1',
+      count: 1,
+    })).resolves.toEqual({
+      ok: true,
+      jobId: 'job-image-real',
+      traceId: 'trace-job-image-real',
+      artifacts: [{
+        artifactId: 'artifact-image-real',
+        mimeType: 'image/png',
+        previewUrl: 'data:image/png;base64,AQID',
+        sizeBytes: '3',
+      }],
+    });
+
+    await expect(runners.voice({
+      surfaceId: 'realm-persona-studio.real-voice',
+      capability: 'audio.synthesize',
+      text: 'Welcome back to the harbor.',
+      presetVoiceId: 'preset-harbor',
+    })).resolves.toEqual({
+      ok: true,
+      jobId: 'job-voice-real',
+      traceId: 'trace-job-voice-real',
+      artifacts: [{
+        artifactId: 'artifact-voice-real',
+        mimeType: 'audio/mpeg',
+        previewUrl: 'data:audio/mpeg;base64,AQID',
+        sizeBytes: '3',
+      }],
+    });
+
+    expect(submittedSpecs).toEqual([
+      expect.objectContaining({ type: 'image-generate', prompt: 'A quiet lighthouse portrait.', aspectRatio: '1:1', n: 1 }),
+      expect.objectContaining({ type: 'speech-synthesize', text: 'Welcome back to the harbor.', voiceRef: { type: 'preset', id: 'preset-harbor' } }),
+    ]);
+  });
 });

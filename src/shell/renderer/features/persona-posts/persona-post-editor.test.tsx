@@ -75,7 +75,7 @@ describe('persona post editor draft isolation', () => {
     await act(async () => finish({ ok: true, proposal: {
       draftPatch: { caption: 'Stale AI copy' }, rationale: 'Polished original',
       candidate: true, truthWrite: false, changedPostKeys: ['caption'],
-      source: 'Nimi App Access ai.text.generateCandidate', rawText: 'Stale AI copy',
+      source: 'Nimi App Access ai.scenario.execute', rawText: 'Stale AI copy',
     } }));
     expect((input as HTMLTextAreaElement).value).toBe('Owner revision');
     expect(screen.queryByText('Stale AI copy')).toBeNull();

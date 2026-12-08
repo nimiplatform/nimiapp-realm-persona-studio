@@ -3,8 +3,8 @@ import { expect, it, vi } from 'vitest';
 import { parseStrictRuntimeJsonObject } from './strict-runtime-json.js';
 import { runStudioTextCandidate, runValidatedStudioTextCandidate, StudioTextCandidateValidationError, type StudioTextCandidatePrompt, type StudioTextCandidateRunner } from './studio-text-candidate.js';
 
-const { generateMock } = vi.hoisted(() => ({ generateMock: vi.fn() }));
-vi.mock('@renderer/app-shell/studio-platform.js', () => ({ getStudioClient: () => ({ ai: { text: { generateCandidate: generateMock } } }) }));
+const { executeMock } = vi.hoisted(() => ({ executeMock: vi.fn() }));
+vi.mock('@renderer/app-shell/studio-platform.js', () => ({ getStudioClient: () => ({ ai: { scenario: { execute: executeMock } } }) }));
 
 const prompt: StudioTextCandidatePrompt = { surfaceId: 'persona-seed', systemText: 'Return name and rationale only.', userText: 'A rain-night bookseller.', params: { maxTokens: 1000, temperature: 0.7, topP: 1 } };
 const validate = (rawText: string) => parseStrictRuntimeJsonObject({ rawText, allowedKeys: ['name', 'rationale'], label: 'Character' });
@@ -41,12 +41,13 @@ it.each([['length', 'runtime-output-truncated'], ['content-filter', 'runtime-out
   },
 );
 it('sends no guessed generation controls for an unset candidate request', async () => {
-  generateMock.mockResolvedValue({ text: 'Complete candidate', finishReason: 'stop', traceId: 'trace-1' });
+  executeMock.mockResolvedValue({ output: { type: 'text-generate', items: [{ type: 'text', text: 'Complete candidate' }], finishReason: 'stop' }, traceId: 'trace-1' });
   await runStudioTextCandidate(studioTestScope, { ...prompt, params: {} });
-  expect(Object.keys(generateMock.mock.calls.at(-1)![0])).toEqual(['messages']);
+  expect(Object.keys(executeMock.mock.calls.at(-1)![0])).toEqual(['type', 'messages']);
+  expect(executeMock.mock.calls.at(-1)![1]).toMatchObject({ selection: { slotId: 'main' } });
 });
 it('preserves explicitly selected controls including zero values', async () => {
-  generateMock.mockResolvedValue({ text: 'Complete candidate', finishReason: 'stop', traceId: 'trace-1' });
+  executeMock.mockResolvedValue({ output: { type: 'text-generate', items: [{ type: 'text', text: 'Complete candidate' }], finishReason: 'stop' }, traceId: 'trace-1' });
   await runStudioTextCandidate(studioTestScope, { ...prompt, params: { temperature: 0, topP: 0.8, maxTokens: 1200 } });
-  expect(generateMock.mock.calls.at(-1)![0]).toMatchObject({ temperature: 0, topP: 0.8, maxTokens: 1200 });
+  expect(executeMock.mock.calls.at(-1)![0]).toMatchObject({ type: 'text-generate', temperature: 0, topP: 0.8, maxTokens: 1200 });
 });

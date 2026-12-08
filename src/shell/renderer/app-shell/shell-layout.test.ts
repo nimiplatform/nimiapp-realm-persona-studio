@@ -39,7 +39,8 @@ describe('Studio shell kit boundary', () => {
 
     expect(sidebar).not.toContain('document.addEventListener');
     expect(sidebar).not.toContain(['re', 'questAnimationFrame'].join(''));
-    expect(sidebar).toContain('useNimiAppSession');
+    expect(sidebar).toContain('useStudioShell');
+    expect(sidebar).toContain('<nimi-status-pill');
     expect(sidebar).toContain('requestLeave');
     expect(sidebar).toContain('session.account.signOut()');
     expect(sidebar).not.toContain('logout');

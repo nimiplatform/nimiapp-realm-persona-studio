@@ -208,7 +208,7 @@ describe('complete character generation', () => {
 
     expect(runner).toHaveBeenCalledTimes(2);
     expect(runner.mock.calls[1]?.[0].userText).toContain('Fields ruleText, speechStyle, behaviorBoundary must be JSON strings');
-    expect(result).toMatchObject({ ok: true, source: 'Nimi App Access ai.text.generateCandidate' });
+    expect(result).toMatchObject({ ok: true, source: 'Nimi App Access ai.scenario.execute' });
   });
   it.each(['greeting', 'ruleText', 'speechStyle', 'behaviorBoundary', 'description'] as const)('rejects a seed missing %s instead of advancing to an incomplete character', (field) => {
     expect(() => parsePersonaSeedOutput(JSON.stringify({ ...validSeed, [field]: '' }))).toThrow();
