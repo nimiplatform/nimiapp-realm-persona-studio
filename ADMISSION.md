@@ -24,7 +24,7 @@ pnpm exec nimi-app build --target windows-x86_64
 pnpm exec nimi-app pack --target windows-x86_64
 ```
 
-Current App Tools authoring and submission schemas may still retain `cargo_package_name` and `tauri_identifier` metadata fields. These fields do not select the runtime shell or enable a Tauri IPC path; the active host shell is Electron.
+Current App Tools authoring and submission schemas may still retain `cargo_package_name` and `native_bundle_identifier` metadata fields. These fields do not select the runtime shell or enable a Tauri IPC path; the active host shell is Electron.
 
 ## Submission Inputs
 
