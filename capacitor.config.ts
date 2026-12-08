@@ -1,5 +1,5 @@
 import type { CapacitorConfig } from '@capacitor/cli';
-import type { NimiRemoteAppConfig } from '@nimiplatform/kit/core/app-session';
+import type { NimiRemoteAppConfig } from '@nimiplatform/app-shell';
 
 // Local Android development only; distributed App Links need separate admission.
 export const mobileAccess: Omit<NimiRemoteAppConfig, 'fetch'> = {
