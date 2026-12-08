@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
 
 const require = createRequire(import.meta.url);
 
@@ -58,7 +59,7 @@ export default defineConfig(() => {
         { find: '@renderer', replacement: path.resolve(__dirname, 'src/shell/renderer') },
       ],
     },
-    plugins: [react(), tailwindcss()],
+    plugins: [nimiAppVitePlugin({ root: __dirname }), react(), tailwindcss()],
     optimizeDeps: {
       entries: ['index.html'],
       // Nimi workspace packages are local authority surfaces during app
@@ -72,18 +73,18 @@ export default defineConfig(() => {
         'lucide-react',
       ],
       exclude: [
-        '@nimiplatform/kit',
+        '@nimiplatform/app-shell',
+        '@nimiplatform/app-shell/mobile',
         '@nimiplatform/kit/ui',
+        '@nimiplatform/kit/ui/motion',
         '@nimiplatform/kit/auth',
-        '@nimiplatform/kit/features/model-config',
-        '@nimiplatform/kit/features/model-config/headless',
-        '@nimiplatform/kit/features/model-picker/runtime',
-        '@nimiplatform/kit/features/model-picker/ui',
+        '@nimiplatform/kit/features/generation/runtime',
         '@nimiplatform/kit/shell/renderer/bootstrap',
         '@nimiplatform/kit/shell/renderer/bridge',
         '@nimiplatform/kit/telemetry/error-boundary',
         '@nimiplatform/sdk',
         '@nimiplatform/sdk/ai',
+        '@nimiplatform/sdk/app',
         '@nimiplatform/sdk/contracts',
         '@nimiplatform/sdk/features/conversation',
         '@nimiplatform/sdk/realm',

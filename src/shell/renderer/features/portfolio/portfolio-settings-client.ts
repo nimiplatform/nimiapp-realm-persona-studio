@@ -405,7 +405,7 @@ export async function proposeReviewedOwnerPersonaSettings(scope: StudioScope,
     return {
       ok: false, source: SETTINGS_AI_PROPOSAL_SOURCE, candidate: false, truthWrite: false,
       failure: 'runtime-settings-proposal-failed',
-      message: `Nimi App Access ai.text.generateCandidate failed: ${message}`,
+      message: `Nimi App Access ai.scenario.execute failed: ${message}`,
       submitted: null,
     };
   }

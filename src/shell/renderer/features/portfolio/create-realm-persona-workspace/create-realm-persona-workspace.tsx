@@ -1,5 +1,5 @@
 import { useStudioNavigationGuard } from '@renderer/app-shell/studio-navigation-guard.js';
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +39,7 @@ import { removeCreationDraftHistoryEntry } from '../creation-draft-history.js';
 import { dispatchCreationDraftHistoryUpdated } from '../creation-draft-store.js';
 import { appendLocalCreativeAssetHistory } from '../creative-asset-history.js';
 import {
+  detectLocalAssetImportCapability,
   getLocalAssetImportCapability,
   type LocalImportCapabilityStatus,
 } from '../../assets-library/local-import-store.js';
@@ -72,6 +73,7 @@ import type {
 // @nimi-authority: rule.realm-persona-studio.create-flow.r006
 export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }: CreateRealmPersonaWorkspaceProps) {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const { t, locale } = useStudioI18n();
   const location = useLocation();
   const navigate = useNavigate();
@@ -102,7 +104,10 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
   const [validationAttempt, setValidationAttempt] = useState(0);
   const translatorRef = useRef(t);
   translatorRef.current = t;
-  const [localImportCapability] = useState<LocalImportCapabilityStatus>(() => getLocalAssetImportCapability(scope));
+  const localImportCapability = useMemo<LocalImportCapabilityStatus>(
+    () => (connected ? getLocalAssetImportCapability(scope) : detectLocalAssetImportCapability(null)),
+    [connected, scope],
+  );
 
   const selectedKey = selectedDraftKey(location.search);
   useEffect(() => {
@@ -382,7 +387,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
         worldsUnavailable={worldsUnavailable}
         worldsRetrying={worldsQuery.isFetching}
         selectedWorld={selectedWorld}
-        createDisabled={createDisabled}
+        createDisabled={createDisabled || !connected}
         createPending={createMutation.isPending}
         handleQuery={handleAvailabilityQuery}
         handleAvailability={handleAvailability}

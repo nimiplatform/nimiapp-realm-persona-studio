@@ -21,7 +21,7 @@ const previewRouter = createHashRouter([{ path: '*', element: <PersonaVisualPrev
 
 previewRoot.render(
   <StrictMode><StudioTestProviders>
-    <NimiThemeProvider accentPack="nimi-accent" defaultScheme="light" defaultDensity="compact">
+    <NimiThemeProvider defaultScheme="light" defaultDensity="compact">
       <QueryClientProvider client={studioQueryClient}>
         <TooltipProvider>
           <RouterProvider router={previewRouter} />

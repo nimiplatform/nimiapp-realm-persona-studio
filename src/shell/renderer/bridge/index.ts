@@ -5,7 +5,6 @@ export {
   focusMainWindow,
   hasElectronRuntime,
   hasNimiShellRuntime,
-  hasTauriRuntime,
   installNimiShellRuntimeBridge,
   startWindowDrag,
 } from '@nimiplatform/kit/shell/renderer/bridge';

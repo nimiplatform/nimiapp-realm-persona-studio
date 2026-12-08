@@ -11,6 +11,14 @@ import { getStudioClient } from '@renderer/app-shell/studio-platform.js';
  * Kit surface; Desktop handoff remains optional resource-management UI.
  */
 
+export const STUDIO_DECLARED_AI_SLOTS = [
+  { slotId: 'main', capabilityContract: 'text.generate' },
+  { slotId: 'image', capabilityContract: 'image.generate' },
+  { slotId: 'voice', capabilityContract: 'audio.synthesize' },
+] as const;
+
+export type StudioAiSlotId = (typeof STUDIO_DECLARED_AI_SLOTS)[number]['slotId'];
+
 export type StudioAIConfigClient = {
   readonly aiConfig: Pick<NimiAppRuntimeClient['aiConfig'], 'get' | 'overwrite' | 'listOptions'>;
 };
@@ -26,9 +34,30 @@ export function getStudioAIConfigManager(scope: StudioScope,
 export async function loadStudioAIConfig(scope: StudioScope,
   client: StudioAIConfigClient = getStudioClient(scope),
 ): Promise<NimiAIConfigSnapshot> {
-  const snapshot = await client.aiConfig.get();
-  if (snapshot.config) requireStudioAIConfigOwner(snapshot.config);
-  return snapshot;
+  const entries = await Promise.all(
+    STUDIO_DECLARED_AI_SLOTS.map(async (slot) => {
+      const snapshot = await client.aiConfig.get({ slotId: slot.slotId });
+      if (snapshot.config) requireStudioAIConfigOwner(snapshot.config);
+      return { slot, snapshot };
+    }),
+  );
+  scope.signal.throwIfAborted();
+
+  const firstConfig = entries.find((entry) => entry.snapshot.config !== null)?.snapshot.config ?? null;
+  const capabilities = entries.flatMap(({ slot, snapshot }) =>
+    (snapshot.config?.capabilities ?? []).filter(
+      (intent) => intent.capabilityContract === slot.capabilityContract,
+    ));
+  const effectiveSelections = entries.flatMap(({ slot, snapshot }) =>
+    snapshot.effectiveSelections.filter(
+      (selection) => selection.capabilityContract === slot.capabilityContract,
+    ));
+
+  return {
+    config: firstConfig ? { owner: firstConfig.owner, capabilities } : null,
+    revision: entries[0]?.snapshot.revision ?? '0',
+    effectiveSelections,
+  };
 }
 
 export async function openStudioAIConfigurationInDesktop(

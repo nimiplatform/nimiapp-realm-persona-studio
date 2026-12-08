@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 import { AudioLines, Copy, ImageOff, Music2, Pause, Play, Trash2 } from 'lucide-react';
 import {
@@ -24,6 +24,7 @@ import {
   type AssetLibraryTab,
 } from './asset-library-data.js';
 import {
+  detectLocalAssetImportCapability,
   getLocalAssetImportCapability,
   importLocalAssetFile,
   loadLocalImportedAssetRecords,
@@ -456,12 +457,16 @@ function UploadTab({
 
 export function AssetsLibraryPage() {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const { t } = useStudioI18n();
   const [activeTab, setActiveTab] = useState<AssetLibraryTab>('images');
   const [selectedEntry, setSelectedEntry] = useState<AssetLibraryEntry | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<AssetLibraryEntry | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
-  const [capability] = useState<LocalImportCapabilityStatus>(() => getLocalAssetImportCapability(scope));
+  const capability = useMemo<LocalImportCapabilityStatus>(
+    () => (connected ? getLocalAssetImportCapability(scope) : detectLocalAssetImportCapability(null)),
+    [connected, scope],
+  );
   const [importedRecords, setImportedRecords] = useState<LocalImportedAssetRecord[]>([]);
   const [creativeHistoryRecords, setCreativeHistoryRecords] = useState<CreativeAssetHistoryRecord[]>([]);
   const [creationDraftRecords, setCreationDraftRecords] = useState<CreationDraftAutosaveRecord[]>([]);

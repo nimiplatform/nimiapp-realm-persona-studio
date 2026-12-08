@@ -66,20 +66,35 @@ export function isStudioTextRouteUnboundError(error: unknown): boolean {
 export async function runStudioTextCandidate(scope: StudioScope,
   prompt: StudioTextCandidatePrompt,
 ): Promise<StudioTextCandidateOutput> {
-  const output = await getStudioClient(scope).ai.text.generateCandidate({
-    messages: [
-      { role: 'system', text: prompt.systemText },
-      { role: 'user', text: prompt.userText },
-    ],
-    ...(prompt.params.temperature !== undefined ? { temperature: prompt.params.temperature } : {}),
-    ...(prompt.params.topP !== undefined ? { topP: prompt.params.topP } : {}),
-    ...(prompt.params.maxTokens !== undefined ? { maxTokens: prompt.params.maxTokens } : {}),
-  });
+  const result = await getStudioClient(scope).ai.scenario.execute(
+    {
+      type: 'text-generate',
+      messages: [
+        { role: 'system', text: prompt.systemText },
+        { role: 'user', text: prompt.userText },
+      ],
+      ...(prompt.params.temperature !== undefined ? { temperature: prompt.params.temperature } : {}),
+      ...(prompt.params.topP !== undefined ? { topP: prompt.params.topP } : {}),
+      ...(prompt.params.maxTokens !== undefined ? { maxTokens: prompt.params.maxTokens } : {}),
+    },
+    {
+      selection: { slotId: 'main' },
+      signal: scope.signal,
+    },
+  );
   scope.signal.throwIfAborted();
+  if (result.output.type !== 'text-generate') {
+    throw new Error('Unexpected scenario output type for text generation.');
+  }
+  const text = result.output.items
+    .filter((item): item is Extract<typeof item, { type: 'text' }> => item.type === 'text')
+    .map((item) => item.text)
+    .join('');
+  const finishReason = result.output.finishReason === 'tool-calls' ? 'stop' : result.output.finishReason;
   return {
-    text: output.text,
-    finishReason: output.finishReason,
-    traceId: output.traceId,
+    text,
+    finishReason,
+    traceId: result.traceId,
     submitted: prompt,
   };
 }

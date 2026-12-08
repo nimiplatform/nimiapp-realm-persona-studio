@@ -13,7 +13,7 @@ import {
 } from './create-flow-failure.js';
 import type { StudioLocale } from '../../i18n/studio-i18n.js';
 
-export const PERSONA_IMAGE_PROMPT_OPTIMIZER_SOURCE = 'Nimi App Access ai.text.generateCandidate' as const;
+export const PERSONA_IMAGE_PROMPT_OPTIMIZER_SOURCE = 'Nimi App Access ai.scenario.execute' as const;
 
 /**
  * Input for the owner-triggered image-prompt optimization. Source material is

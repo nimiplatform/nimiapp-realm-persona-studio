@@ -275,7 +275,7 @@ export async function proposeReviewedPostCopy(scope: StudioScope,
       candidate: false,
       truthWrite: false,
       failure: 'runtime-post-copy-failed',
-      message: `Nimi App Access ai.text.generateCandidate failed: ${message}`,
+      message: `Nimi App Access ai.scenario.execute failed: ${message}`,
       submitted: null,
     };
   }

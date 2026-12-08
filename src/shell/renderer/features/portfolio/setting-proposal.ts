@@ -9,7 +9,7 @@ import {
 } from './persona-character-authoring.js';
 
 export const OWNER_SETTINGS_SAVE_SOURCE = 'Nimi App Access realm.personaCharacter.replace';
-export const SETTINGS_AI_PROPOSAL_SOURCE = 'Nimi App Access ai.text.generateCandidate';
+export const SETTINGS_AI_PROPOSAL_SOURCE = 'Nimi App Access ai.scenario.execute';
 
 export type OwnerPersonaSettingsSnapshot = {
   displayName?: string | null;

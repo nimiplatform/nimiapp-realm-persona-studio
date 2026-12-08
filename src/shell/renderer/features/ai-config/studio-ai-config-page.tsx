@@ -1,137 +1,68 @@
+import { useEffect } from 'react';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
-import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, LoadingSkeleton, NimiText, StatusBadge, Surface, nimiToast } from '@nimiplatform/kit/ui';
 import { Info, ExternalLink, RefreshCw } from 'lucide-react';
-import { ModelConfigAIConfigSurface, type ModelConfigCopy } from '@nimiplatform/kit/features/model-config';
 import { failureKindCopyKey } from '@renderer/features/portfolio/failure-copy.js';
 import { useStudioI18n } from '@renderer/i18n/use-studio-i18n.js';
 import type { StudioCopyKey } from '@renderer/i18n/studio-copy.js';
-import type { StudioCopyTranslator } from '@renderer/i18n/studio-i18n.js';
 import {
   loadStudioAIConfig,
-  getStudioAIConfigManager,
   openStudioAIConfigurationInDesktop,
 } from './studio-ai-config-store.js';
 
 const STUDIO_AI_CONFIG_QUERY_KEY = ['realm-persona-studio', 'studio-ai-config'] as const;
+
+type StudioAiSlotId = 'main' | 'image' | 'voice';
+
 // @nimi-authority: rule.realm-persona-studio.runtime-ai.r011
-const STUDIO_AI_CAPABILITIES = ['text.generate', 'image.generate', 'audio.synthesize'] as const;
+const STUDIO_AI_SLOTS: readonly {
+  readonly slotId: StudioAiSlotId;
+  readonly capabilityContract: 'text.generate' | 'image.generate' | 'audio.synthesize';
+  readonly labelKey: StudioCopyKey;
+}[] = [
+  { slotId: 'main', capabilityContract: 'text.generate', labelKey: 'ModelConfig.surface.capability.textGenerate' },
+  { slotId: 'image', capabilityContract: 'image.generate', labelKey: 'ModelConfig.surface.capability.imageGenerate' },
+  { slotId: 'voice', capabilityContract: 'audio.synthesize', labelKey: 'ModelConfig.surface.capability.audioSynthesize' },
+];
 
-const CAPABILITY_LABEL_KEYS: Readonly<Record<string, StudioCopyKey>> = {
-  'audio.synthesize': 'ModelConfig.surface.capability.audioSynthesize',
-  'audio.transcribe': 'ModelConfig.surface.capability.audioTranscribe',
-  'image.generate': 'ModelConfig.surface.capability.imageGenerate',
-  'music.generate': 'ModelConfig.surface.capability.musicGenerate',
-  'realtime.interact': 'ModelConfig.surface.capability.realtimeInteract',
-  'text.embed': 'ModelConfig.surface.capability.textEmbed',
-  'text.generate': 'ModelConfig.surface.capability.textGenerate',
-  'video.generate': 'ModelConfig.surface.capability.videoGenerate',
-  'voice.create': 'ModelConfig.surface.capability.voiceCreate',
-  'world.generate': 'ModelConfig.surface.capability.worldGenerate',
-};
-
-function buildStudioModelConfigCopy(t: StudioCopyTranslator): ModelConfigCopy {
-  return {
-    title: t('ModelConfig.surface.title'),
-    description: t('ModelConfig.surface.description'),
-    backLabel: t('ModelConfig.surface.backLabel'),
-    detailTitle: (capabilityLabel) => t('ModelConfig.surface.detailTitle', { capability: capabilityLabel }),
-    activeModelLabel: t('ModelConfig.surface.activeModelLabel'),
-    activeModelHint: t('ModelConfig.surface.activeModelHint'),
-    activeModelConfiguredLabel: t('ModelConfig.surface.activeModelConfiguredLabel'),
-    activeModelSetupPendingLabel: t('ModelConfig.surface.activeModelSetupPendingLabel'),
-    modelPickerTitle: t('ModelConfig.surface.modelPickerTitle'),
-    modelPickerSearchPlaceholder: t('ModelConfig.surface.modelPickerSearchPlaceholder'),
-    modelPickerLoadingLabel: t('ModelConfig.surface.modelPickerLoadingLabel'),
-    modelPickerEmptyLabel: t('ModelConfig.surface.modelPickerEmptyLabel'),
-    configuredSummary: t('ModelConfig.surface.configuredSummary'),
-    emptySummary: t('ModelConfig.surface.emptySummary'),
-    routeLabel: t('ModelConfig.surface.routeLabel'),
-    localLabel: t('ModelConfig.surface.localLabel'),
-    cloudLabel: t('ModelConfig.surface.cloudLabel'),
-    saveLocalLabel: t('ModelConfig.surface.saveLabel'),
-    saveCloudLabel: t('ModelConfig.surface.saveLabel'),
-    savingLabel: t('ModelConfig.surface.savingLabel'),
-    clearLabel: t('ModelConfig.surface.clearLabel'),
-    clearingLabel: t('ModelConfig.surface.clearingLabel'),
-    conflictLabel: t('ModelConfig.surface.conflictLabel'),
-    conflictDescription: t('ModelConfig.surface.conflictDescription'),
-    conflictCurrentLabel: (revision, summary) => t('ModelConfig.surface.conflictCurrentLabel', { revision, summary }),
-    advancedLabel: t('ModelConfig.surface.advancedLabel'),
-    advancedHint: t('ModelConfig.surface.advancedHint'),
-    requiredFeaturesLabel: t('ModelConfig.surface.requiredFeaturesLabel'),
-    requiredFeaturesPlaceholder: t('ModelConfig.surface.requiredFeaturesPlaceholder'),
-    defaultsLabel: t('ModelConfig.surface.defaultsLabel'),
-    defaultsPlaceholder: t('ModelConfig.surface.defaultsPlaceholder'),
-    defaultsUnsetLabel: t('ModelConfig.surface.defaultsUnsetLabel'),
-    defaultsTrueLabel: t('ModelConfig.surface.defaultsTrueLabel'),
-    defaultsFalseLabel: t('ModelConfig.surface.defaultsFalseLabel'),
-    defaultsListPlaceholder: t('ModelConfig.surface.defaultsListPlaceholder'),
-    defaultsLocalEffectivePlaceholder: (value) => t('ModelConfig.surface.defaultsLocalEffectivePlaceholder', { value }),
-    defaultsCloudEffectivePlaceholder: t('ModelConfig.surface.defaultsCloudEffectivePlaceholder'),
-    defaultsRandomValue: t('ModelConfig.surface.defaultsRandomValue'),
-    localChoiceDescription: t('ModelConfig.surface.localChoiceDescription'),
-    localSelectedLabel: t('ModelConfig.surface.localSelectedLabel'),
-    localMissingLabel: t('ModelConfig.surface.localMissingLabel'),
-    localBrokenLabel: t('ModelConfig.surface.localBrokenLabel'),
-    localUnavailableLabel: t('ModelConfig.surface.localUnavailableLabel'),
-    localMismatchLabel: (features) => t('ModelConfig.surface.localMismatchLabel', { features }),
-    openMachineLabel: t('ModelConfig.surface.openMachineLabel'),
-    cloudConnectorPickerLabel: t('ModelConfig.surface.cloudConnectorPickerLabel'),
-    cloudConnectorPickerPlaceholder: t('ModelConfig.surface.cloudConnectorPickerPlaceholder'),
-    cloudConnectorSelectionRequired: t('ModelConfig.surface.cloudConnectorSelectionRequired'),
-    cloudNoConnectorsLabel: t('ModelConfig.surface.cloudNoConnectorsLabel'),
-    openCloudConnectorsLabel: t('ModelConfig.surface.openCloudConnectorsLabel'),
-    cloudImplementationLabel: t('ModelConfig.surface.cloudImplementationLabel'),
-    cloudImplementationPlaceholder: t('ModelConfig.surface.cloudImplementationPlaceholder'),
-    cloudTargetLabel: t('ModelConfig.surface.cloudTargetLabel'),
-    cloudTargetPlaceholder: t('ModelConfig.surface.cloudTargetPlaceholder'),
-    cloudTargetDialogTitle: t('ModelConfig.surface.cloudTargetDialogTitle'),
-    cloudTargetDialogDescription: t('ModelConfig.surface.cloudTargetDialogDescription'),
-    cloudNoticeLabel: t('ModelConfig.surface.cloudNoticeLabel'),
-    cloudNoticeDescription: t('ModelConfig.surface.cloudNoticeDescription'),
-    cloudConnectorLabel: t('ModelConfig.surface.cloudConnectorLabel'),
-    cloudConnectorPlaceholder: t('ModelConfig.surface.cloudConnectorPlaceholder'),
-    cloudLoadFailed: t('ModelConfig.surface.cloudLoadFailed'),
-    retryLabel: t('ModelConfig.surface.retryLabel'),
-    loadFailed: t('ModelConfig.surface.loadFailed'),
-    saveFailed: t('ModelConfig.surface.saveFailed'),
-    technicalDetailsLabel: t('ModelConfig.surface.technicalDetailsLabel'),
-    unsupportedCapabilityLabel: t('ModelConfig.surface.unsupportedCapabilityLabel'),
-    notConfiguredLabel: t('ModelConfig.surface.notConfiguredLabel'),
-    configuredLabel: t('ModelConfig.surface.configuredLabel'),
-    selectionRequiredLabel: t('ModelConfig.surface.selectionRequiredLabel'),
-    blockedLabel: t('ModelConfig.surface.blockedLabel'),
-    unavailableLabel: t('ModelConfig.surface.unavailableLabel'),
-    mismatchLabel: t('ModelConfig.surface.mismatchLabel'),
-    cancelLabel: t('ModelConfig.surface.cancelLabel'),
-    confirmSelectionLabel: t('ModelConfig.surface.confirmSelectionLabel'),
-    capabilityLabel: (capability, fallback) => {
-      const labelKey = CAPABILITY_LABEL_KEYS[capability];
-      return labelKey ? t(labelKey) : fallback;
-    },
-  };
+function StudioSlotModelPill({ slotId }: { slotId: StudioAiSlotId }) {
+  switch (slotId) {
+    case 'main':
+      return <nimi-model-pill slot-id="main" />;
+    case 'image':
+      return <nimi-model-pill slot-id="image" />;
+    case 'voice':
+      return <nimi-model-pill slot-id="voice" />;
+  }
 }
 
 export function StudioAIConfigPage() {
   const scope = useStudioScope();
-  const { locale, t } = useStudioI18n();
-  const queryClient = useQueryClient();
-  const aiConfigManager = getStudioAIConfigManager(scope);
+  const { t } = useStudioI18n();
   const configQuery = useQuery({
     queryKey: STUDIO_AI_CONFIG_QUERY_KEY,
     queryFn: () => loadStudioAIConfig(scope),
     retry: false,
     refetchOnWindowFocus: 'always',
   });
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onSlotChange = () => {
+      void configQuery.refetch();
+    };
+    document.addEventListener('nimi:slot-change', onSlotChange);
+    return () => {
+      document.removeEventListener('nimi:slot-change', onSlotChange);
+    };
+  }, [configQuery.refetch]);
   const ownerConfigurationMutation = useMutation({
     mutationFn: () => openStudioAIConfigurationInDesktop(),
   });
 
   const snapshot = configQuery.data;
   const intents = (snapshot?.config?.capabilities ?? []).filter((intent) =>
-    STUDIO_AI_CAPABILITIES.some((capability) => capability === intent.capabilityContract));
+    STUDIO_AI_SLOTS.some((slot) => slot.capabilityContract === intent.capabilityContract));
   const effectiveByCapability = new Map(
     snapshot?.effectiveSelections.map((selection) => [selection.capabilityContract, selection]),
   );
@@ -141,7 +72,6 @@ export function StudioAIConfigPage() {
   );
   const readErrorDetails = describeAIConfigFailure(configQuery.error);
   const navigationErrorDetails = describeAIConfigFailure(ownerConfigurationMutation.error);
-  const modelConfigCopy = useMemo(() => buildStudioModelConfigCopy(t), [t]);
 
   return (
     <div className="ras-page">
@@ -187,31 +117,34 @@ export function StudioAIConfigPage() {
           </p>
         ) : null}
         {snapshot ? (
-          // Keep the editor mounted so a failed refresh does not discard the owner's draft.
-          <div hidden={configQuery.isError}>
-            <ModelConfigAIConfigSurface
-              className="mb-4"
-              context={{ owner: 'app-ai-config', appId: 'nimi.realm-persona-studio' }}
-              capabilityContracts={STUDIO_AI_CAPABILITIES}
-              capabilities={snapshot.config?.capabilities ?? null}
-              revision={snapshot.revision}
-              effectiveSelections={snapshot.effectiveSelections}
-              listOptions={(query) => aiConfigManager.listOptions(query)}
-              onOverwrite={async (input) => {
-                const result = await aiConfigManager.overwrite(input);
-                queryClient.setQueryData(STUDIO_AI_CONFIG_QUERY_KEY, {
-                  config: result.config,
-                  revision: result.revision,
-                  effectiveSelections: [],
-                });
-                void configQuery.refetch();
-                return result;
-              }}
-              onOpenOwnerConfiguration={() => ownerConfigurationMutation.mutate()}
-              disabled={configQuery.isError}
-              copy={modelConfigCopy}
-              language={locale}
-            />
+          <div hidden={configQuery.isError} className="mb-4 grid gap-3 sm:grid-cols-3" data-testid="studio-ai-slot-grid">
+            {STUDIO_AI_SLOTS.map((slot) => {
+              const selection = effectiveByCapability.get(slot.capabilityContract);
+              const isConfigured = intents.some((intent) => intent.capabilityContract === slot.capabilityContract);
+              const isReady = selection?.state === 'ready';
+              return (
+                <Surface key={slot.slotId} tone="panel" padding="md" className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--nimi-border-subtle)]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[var(--nimi-text-primary)]">
+                      {t(slot.labelKey)}
+                    </span>
+                    <StatusBadge
+                      tone={isReady ? 'success' : isConfigured ? 'warning' : 'info'}
+                      shape="dot"
+                    >
+                      {isReady
+                        ? t('aiConfig.state.configured')
+                        : isConfigured
+                          ? t('aiConfig.state.unavailable')
+                          : t('aiConfig.state.notConfigured')}
+                    </StatusBadge>
+                  </div>
+                  <div className="flex items-center">
+                    <StudioSlotModelPill slotId={slot.slotId} />
+                  </div>
+                </Surface>
+              );
+            })}
           </div>
         ) : null}
 

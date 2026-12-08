@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioScope, useStudioShell } from '@renderer/app-shell/studio-scope.js';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -39,7 +39,6 @@ import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
 import { ownerPortfolioListQueryKey } from '../../features/persona-detail/use-persona-detail-query.js';
 import { getStudioWorldCores, studioWorldCardPresentation } from '../../data/studio-world-core.js';
 import { persistThemeScheme } from '../theme-scheme.js';
-import { useNimiAppSession } from '@nimiplatform/kit/auth/app';
 import { useStudioLeaveRequest } from '../studio-navigation-guard.js';
 
 export const STUDIO_SIDEBAR_PREFERENCE_STORAGE_PATH = 'shell/sidebar.json';
@@ -220,7 +219,7 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const scope = useStudioScope();
   const { locale, setLocale, t } = useStudioI18n();
   const { scheme, setScheme } = useNimiTheme();
-  const { session, snapshot } = useNimiAppSession();
+  const { session, snapshot } = useStudioShell();
   const requestLeave = useStudioLeaveRequest();
   const authUser = snapshot.identity.status === 'signed-in' ? snapshot.identity.user : null;
   const [accountError, setAccountError] = useState<string | undefined>();
@@ -320,10 +319,12 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
             },
           ]}
           footerItems={[
-            ...(session.account.kind === 'app-session' ? [
+            ...(session?.account.kind === 'app-session' ? [
               { id: 'nimi-disconnect', label: t('shell.account.disconnect'), onSelect: () => { setOpen(false); requestLeave(() => session.disconnectRuntime()); } },
               { id: 'nimi-sign-out', label: t('shell.account.signOut'), onSelect: () => { setOpen(false); requestLeave(() => { if (session.account.kind === 'app-session') void session.account.signOut(); }); } },
-            ] : [{ id: 'nimi-owner', label: t('shell.account.manageNimi'), onSelect: () => { setOpen(false); if (session.account.kind === 'home-managed') void session.account.openAccountOwner().catch(error => { if (!scope.signal.aborted) setAccountError(error instanceof Error ? error.message : String(error)); }); } }]),
+            ] : session?.account.kind === 'home-managed' ? [
+              { id: 'nimi-owner', label: t('shell.account.manageNimi'), onSelect: () => { setOpen(false); if (session.account.kind === 'home-managed') void session.account.openAccountOwner().catch(error => { if (!scope.signal.aborted) setAccountError(error instanceof Error ? error.message : String(error)); }); } },
+            ] : []),
             {
               id: 'language',
               label: t(locale === 'en' ? 'locale.switchToChinese' : 'locale.switchToEnglish'),
@@ -490,6 +491,7 @@ export function StudioSidebar({
         </SidebarSection>
 
         <div className={`flex shrink-0 flex-col gap-2 pt-1 ${collapsed ? 'items-center' : ''}`}>
+          <nimi-status-pill variant={collapsed ? 'icon' : 'compact'} align="end" />
           <AccountMenu collapsed={collapsed} />
         </div>
       </div>

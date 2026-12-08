@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.post.r009
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -110,6 +110,7 @@ export function PersonaPostEditor({
   persona: OwnerPortfolioPersonaDetail;
 }) {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const { t } = useStudioI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -581,7 +582,7 @@ export function PersonaPostEditor({
               <Button
                 tone="primary"
                 loading={saving}
-                disabled={loading || mutationPending || !caption.trim()}
+                disabled={!connected || loading || mutationPending || !caption.trim()}
                 onClick={() => void saveDraft()}
               >
                 {t('posts.workspace.saveAndPreview')}

@@ -19,7 +19,7 @@ export function useStudioVoicePresets() {
     let cancelled = false;
     setLoading(true);
     setUnavailable(false);
-    void Promise.resolve().then(() => getStudioClient(scope).aiConfig.listOptions({ kind: 'preset-voices' })).then((result) => {
+    void Promise.resolve().then(() => getStudioClient(scope).aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' })).then((result) => {
       if (cancelled) return;
       if (result.kind !== 'preset-voices') throw new Error('Unexpected voice catalogue response.');
       setVoices(result.options);

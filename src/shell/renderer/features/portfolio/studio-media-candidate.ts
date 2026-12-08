@@ -75,16 +75,16 @@ export function createStudioMediaCandidateRunners(
   image: StudioImageCandidateRunner;
   voice: StudioVoiceCandidateRunner;
 } {
-  const scenarioJobs = (dependencies.createScenarioJobClient ?? createNimiLocalAppRuntimeScenarioJobClient)(
-    dependencies.client.ai,
-  );
+  const scenarioJobClientFactory = dependencies.createScenarioJobClient ?? createNimiLocalAppRuntimeScenarioJobClient;
+  const imageScenarioJobs = scenarioJobClientFactory(dependencies.client.ai, { slotId: 'image' });
+  const voiceScenarioJobs = scenarioJobClientFactory(dependencies.client.ai, { slotId: 'voice' });
   const imageGenerate = dependencies.imageGenerate ?? runRuntimeImageGenerate;
   const speechSynthesize = dependencies.speechSynthesize ?? runRuntimeSpeechSynthesize;
 
   return Object.freeze({
     image: async (input) => {
       const result = await imageGenerate({
-        runtime: { ai: scenarioJobs },
+        runtime: { ai: imageScenarioJobs },
         signal: dependencies.signal,
         abortReason: 'studio-connection-ended',
         appId: STUDIO_RUNTIME_APP_ID,
@@ -99,7 +99,7 @@ export function createStudioMediaCandidateRunners(
     },
     voice: async (input) => {
       const result = await speechSynthesize({
-        runtime: { ai: scenarioJobs },
+        runtime: { ai: voiceScenarioJobs },
         signal: dependencies.signal,
         abortReason: 'studio-connection-ended',
         appId: STUDIO_RUNTIME_APP_ID,

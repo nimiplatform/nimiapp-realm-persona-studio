@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useRef } from 'react';
 import type {
   CreateRealmPersonaDraftInput,
@@ -45,6 +45,7 @@ export function useAutosaveDraft({
   setAutosave,
 }: UseAutosaveDraftParams): () => Promise<boolean> {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const autosaveSequence = useRef(0);
   const autosaveQueue = useRef<Promise<boolean>>(Promise.resolve(true));
   const pendingSave = useRef<(() => Promise<boolean>) | null>(null);
@@ -52,12 +53,20 @@ export function useAutosaveDraft({
   const mounted = useRef(true);
   const flush = useCallback(async () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
-    if (scope.signal.aborted) { pendingSave.current = null; return false; }
+    if (!connected || scope.signal.aborted) {
+      if (!mounted.current) pendingSave.current = null;
+      return false;
+    }
     const pending = pendingSave.current;
     pendingSave.current = null;
     if (pending) autosaveQueue.current = autosaveQueue.current.catch(() => undefined).then(pending);
     return autosaveQueue.current;
-  }, [scope]);
+  }, [scope, connected]);
+  useEffect(() => {
+    if (connected && pendingSave.current && !scope.signal.aborted) {
+      void flush();
+    }
+  }, [connected, scope, flush]);
   useEffect(() => {
     mounted.current = true;
     return () => {

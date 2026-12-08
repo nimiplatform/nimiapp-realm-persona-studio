@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.asset.r003
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -94,6 +94,7 @@ function VisualIdentitySection({ persona }: { persona: OwnerPortfolioPersonaDeta
 
 function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const { t } = useStudioI18n();
   const navigate = useNavigate();
   const openVoiceEditor = useOpenPersonaVoiceEditor();
@@ -182,7 +183,7 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
         <div className="mt-3 flex flex-wrap gap-3">
           <Button
             tone="primary"
-            disabled={!payload.changed || !voiceReady || isSynthesizing}
+            disabled={!connected || !payload.changed || !voiceReady || isSynthesizing}
             loading={isSynthesizing}
             onClick={() => void synthesizeVoiceDemo()}
           >

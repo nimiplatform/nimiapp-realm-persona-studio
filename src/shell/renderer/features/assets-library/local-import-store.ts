@@ -64,7 +64,31 @@ export function detectLocalAssetImportCapability(client: unknown): LocalImportCa
   return { available: true, operations: { artifacts: typed.ai.artifacts, storage: typed.storage }, evidence: LOCAL_IMPORT_CAPABILITY_EVIDENCE };
 }
 export function getLocalAssetImportCapability(scope: StudioScope): LocalImportCapabilityStatus {
-  try { const client = getStudioClient(scope); return detectLocalAssetImportCapability({ ai: client.ai, storage: getStudioProtectedJsonStorage(scope) }); } catch { return unavailable; }
+  try {
+    const client = getStudioClient(scope);
+    const storage = getStudioProtectedJsonStorage(scope);
+    const detected = detectLocalAssetImportCapability({ ai: client.ai, storage });
+    if (!detected.available) return detected;
+    const callArtifacts = async <T,>(operation: (artifacts: Artifacts) => Promise<T>): Promise<T> => {
+      const liveClient = getStudioClient(scope);
+      const result = await operation(liveClient.ai.artifacts);
+      scope.signal.throwIfAborted();
+      return result;
+    };
+    return {
+      available: true,
+      operations: {
+        artifacts: {
+          upload: (...args) => callArtifacts((artifacts) => artifacts.upload(...args)),
+          read: (...args) => callArtifacts((artifacts) => artifacts.read(...args)),
+        },
+        storage,
+      },
+      evidence: detected.evidence,
+    };
+  } catch {
+    return unavailable;
+  }
 }
 export function normalizeLocalImportedAssetRecord(value: unknown): LocalImportedAssetRecord | null {
   if (!record(value) || typeof value.id !== 'string' || !isAppUlid(value.id) || value.sourceKind !== 'imported'

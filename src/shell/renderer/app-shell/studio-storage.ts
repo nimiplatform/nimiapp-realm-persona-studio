@@ -17,8 +17,11 @@ export function getStudioProtectedJsonStorage(scope: StudioScope): StudioProtect
       scope.signal.throwIfAborted();
       return result;
     };
-    const owner = scope.client.storage;
-    storage = { readJson: path => call(() => owner.readJson(path)), writeJson: (path, value) => call(() => owner.writeJson(path, value)), removeJson: path => call(() => owner.removeJson(path)) };
+    storage = {
+      readJson: (path) => call(() => scope.client.storage.readJson(path)),
+      writeJson: (path, value) => call(() => scope.client.storage.writeJson(path, value)),
+      removeJson: (path) => call(() => scope.client.storage.removeJson(path)),
+    };
     scopedStorage.set(scope, storage);
   }
   return storage;

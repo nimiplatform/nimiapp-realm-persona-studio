@@ -16,7 +16,7 @@ const preview: Preview = {
     return {};
   }],
   decorators: [(Story, { globals }) => (
-    <NimiThemeProvider key={globals.scheme} accentPack="nimi-accent" defaultScheme={globals.scheme} defaultDensity="compact">
+    <NimiThemeProvider key={globals.scheme} defaultScheme={globals.scheme} defaultDensity="compact">
       <StudioTestProviders><TooltipProvider><Story /><NimiToaster /></TooltipProvider></StudioTestProviders>
     </NimiThemeProvider>
   )],

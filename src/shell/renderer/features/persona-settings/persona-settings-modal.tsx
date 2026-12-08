@@ -1,4 +1,4 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,6 +29,7 @@ export function PersonaSettingsModal({
   onPersonaWrite: () => Promise<void>;
 }) {
   const scope = useStudioScope();
+  const connected = useStudioConnected();
   const { t } = useStudioI18n();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -86,7 +87,7 @@ export function PersonaSettingsModal({
           </InlineAlert>
         ) : null}
         {canDelete ? (
-          <Button tone="danger" disabled={deleting} onClick={() => setConfirmOpen(true)}>
+          <Button tone="danger" disabled={!connected || deleting} onClick={() => setConfirmOpen(true)}>
             {t('persona.delete.action')}
           </Button>
         ) : null}
