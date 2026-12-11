@@ -16,7 +16,15 @@ export function useStudioVoicePresets() {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
+    function onSlotChange(event: Event) {
+      if ((event as CustomEvent<{ slotId: string }>).detail.slotId === 'voice') refresh();
+    }
+    document.addEventListener('nimi:slot-change', onSlotChange);
+    return () => document.removeEventListener('nimi:slot-change', onSlotChange);
+  }, [refresh]);
+  useEffect(() => {
     let cancelled = false;
+    setVoices([]);
     setLoading(true);
     setUnavailable(false);
     void Promise.resolve().then(() => getStudioClient(scope).aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' })).then((result) => {
@@ -27,7 +35,7 @@ export function useStudioVoicePresets() {
       if (!cancelled) { setVoices([]); setUnavailable(true); }
     }).finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [revision]);
+  }, [scope, revision]);
   return { voices, loading, unavailable, refresh };
 }
 

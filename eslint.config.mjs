@@ -19,6 +19,7 @@ export default defineConfig([
     'src-tauri/gen/**',
     'node_modules/**',
     '.nimi/local/**',
+    '**/.vite/**',
     '.playwright-cli/**',
     'output/**',
     'design/**/*.js',

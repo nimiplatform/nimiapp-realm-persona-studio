@@ -57,8 +57,6 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
     const shell = ensureNimiShellMounted();
     expect(shell).not.toBeNull();
     expect(customElements.get('nimi-shell')).toBeDefined();
-    expect(customElements.get('nimi-status-pill')).toBeDefined();
-    expect(customElements.get('nimi-model-pill')).toBeDefined();
     expect(getNimiShell()).toBe(shell);
 
     shell!.attachSession(fakeSession, { autoStart: false });
@@ -87,6 +85,13 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
 
     expect(shell!.shadowRoot?.querySelector('[data-shell-part="gate-card"]')).toBeNull();
     expect(document.getElementById('root')?.hasAttribute('inert')).toBe(false);
+
+    const trigger = () => shell!.shadowRoot?.querySelector<HTMLButtonElement>('[data-shell-part="dock-trigger"]');
+    expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
+    trigger()!.click();
+    expect(trigger()?.getAttribute('aria-expanded')).toBe('true');
+    trigger()!.click();
+    expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
 
     shell!.remove();
     document.body.innerHTML = '';

@@ -40,10 +40,10 @@ it('keeps a dirty post protected beside a clean profile form, and confirms both 
 it('protects explicit account exit and completes it only after an in-flight autosave settles', async () => {
   const exit = vi.fn();
   function Actions() {
-    const requestLeave = useStudioLeaveRequest();
+    const { requestLeave, hasPendingEdits } = useStudioLeaveRequest();
     const [saving, setSaving] = useState(true);
     useStudioNavigationGuard('profile', saving, saving);
-    return <><button onClick={() => requestLeave(exit)}>End App session</button><button onClick={() => setSaving(false)}>Finish fixture save</button></>;
+    return <>{hasPendingEdits && <button onClick={() => requestLeave(exit)}>End App session</button>}<button onClick={() => setSaving(false)}>Finish fixture save</button></>;
   }
   const router = createMemoryRouter([{ path: '/', element: <StudioNavigationGuardProvider><Actions /></StudioNavigationGuardProvider> }]);
   render(<RouterProvider router={router} />);
@@ -52,4 +52,5 @@ it('protects explicit account exit and completes it only after an in-flight auto
   fireEvent.click(screen.getByText('Finish fixture save'));
   await act(async () => {});
   expect(exit).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('button', { name: 'End App session' })).toBeNull();
 });

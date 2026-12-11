@@ -1,6 +1,5 @@
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useStudioNavigationGuard } from '../../app-shell/studio-navigation-guard.js';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Sparkles } from 'lucide-react';
@@ -103,7 +102,6 @@ export function PersonaSettingsForm({
 }) {
   const scope = useStudioScope();
   const { t, locale } = useStudioI18n();
-  const navigate = useNavigate();
   const id = useId();
   const [tab, setTab] = useState('profile');
   const [base, setBase] = useState<RealmOwnerPersonaSettings | null>(null);
@@ -320,14 +318,7 @@ export function PersonaSettingsForm({
               </Button>
             </div>
             {aiRequestFailed || (reviewResult && !reviewResult.ok) ? (
-              <InlineAlert
-                tone="warning"
-                action={
-                  <Button tone="secondary" size="sm" onClick={() => navigate('/ai-config')}>
-                    {t('workshop.ai.configure')}
-                  </Button>
-                }
-              >
+              <InlineAlert tone="warning">
                 {t('workshop.ai.failed')}
               </InlineAlert>
             ) : null}

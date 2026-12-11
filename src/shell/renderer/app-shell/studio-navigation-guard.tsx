@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@nimiplatform/kit/ui';
 import { useStudioI18n } from '../i18n/use-studio-i18n.js';
 
 type Guard = { source: 'post' | 'profile'; dirty: boolean; pending: boolean };
-type GuardRegistry = { update: (id: string, guard: Guard | null) => void; requestLeave: (action: () => void) => void };
+type GuardRegistry = { hasPendingEdits: boolean; update: (id: string, guard: Guard | null) => void; requestLeave: (action: () => void) => void };
 const NavigationGuardContext = createContext<GuardRegistry | null>(null);
 
 /** One router blocker for all open forms, including a profile dialog over a post editor. */
@@ -33,7 +33,7 @@ export function StudioNavigationGuardProvider({ children }: { children: ReactNod
     if (scope.signal.aborted) return;
     if (hasUnsaved || pending) setExitAction(() => action); else action();
   }, [scope, hasUnsaved, pending]);
-  const registry = useMemo(() => ({ update, requestLeave }), [update, requestLeave]);
+  const registry = useMemo(() => ({ update, requestLeave, hasPendingEdits: hasUnsaved || pending }), [update, requestLeave, hasUnsaved, pending]);
   const blocker = useBlocker(hasUnsaved || pending);
   useEffect(() => {
     if (!hasUnsaved && !pending) return;
@@ -72,5 +72,5 @@ export function useStudioNavigationGuard(source: Guard['source'], dirty: boolean
 export function useStudioLeaveRequest() {
   const registry = useContext(NavigationGuardContext);
   if (!registry) throw new Error('StudioNavigationGuardProvider is required.');
-  return registry.requestLeave;
+  return registry;
 }

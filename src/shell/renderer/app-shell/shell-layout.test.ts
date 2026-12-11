@@ -34,19 +34,13 @@ describe('Studio shell kit boundary', () => {
     expect(sidebar).toContain('Tooltip');
   });
 
-  it('does not keep an app-local account menu state machine or fake auth actions', () => {
+  it('leaves Nimi configuration to the shell and preserves draft-aware exit', () => {
     const sidebar = sidebarSource();
-
-    expect(sidebar).not.toContain('document.addEventListener');
-    expect(sidebar).not.toContain(['re', 'questAnimationFrame'].join(''));
-    expect(sidebar).toContain('useStudioShell');
-    expect(sidebar).toContain('<nimi-status-pill');
+    expect(sidebar).not.toMatch(/nimi-(status|model)-pill|openAccountOwner|\/ai-config/);
     expect(sidebar).toContain('requestLeave');
-    expect(sidebar).toContain('session.account.signOut()');
-    expect(sidebar).not.toContain('logout');
   });
 
-  it('uses the owner persona roster as primary navigation and keeps global asset/config items below it', () => {
+  it('uses the owner persona roster as primary navigation and keeps global assets below it', () => {
     const sidebar = sidebarSource();
 
     expect(sidebar).toContain('listOwnerPortfolioPersonas');
@@ -54,7 +48,6 @@ describe('Studio shell kit boundary', () => {
     expect(sidebar).toContain("to: '/portfolio'");
     expect(sidebar).toContain('myPersonasNavigationItem');
     expect(sidebar).toContain('navigate(`/portfolio/${persona.id}${suffix}`)');
-    expect(sidebar).toContain("to: '/ai-config'");
     expect(sidebar).toContain("'/portfolio/create'");
     expect(sidebar).toContain("to: '/assets'");
     expect(sidebar).not.toContain("to: '/curation/forge-imported-system'");

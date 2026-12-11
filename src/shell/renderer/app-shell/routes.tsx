@@ -30,9 +30,6 @@ const PersonaContentManagementPage = lazy(() =>
     default: m.PersonaContentManagementPage,
   })),
 );
-const StudioAIConfigPage = lazy(() =>
-  import('../features/ai-config/studio-ai-config-page.js').then((m) => ({ default: m.StudioAIConfigPage })),
-);
 const AssetsLibraryPage = lazy(() =>
   import('../features/assets-library/assets-library-page.js').then((m) => ({ default: m.AssetsLibraryPage })),
 );
@@ -86,7 +83,6 @@ export function AppRoutes() {
             <Route path="/portfolio/:personaId/posts" element={<PersonaPostsPage />} />
             <Route path="/portfolio/:personaId/posts/manage" element={<PersonaContentManagementPage />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />
-            <Route path="/ai-config" element={<StudioAIConfigPage />} />
             <Route path="*" element={<Navigate to="/portfolio" replace />} />
           </Routes>
         </motion.div>

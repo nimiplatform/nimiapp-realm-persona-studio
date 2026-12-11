@@ -1,6 +1,6 @@
 # Realm Persona Studio User Guide
 
-Welcome to Realm Persona Studio! Design, refine, and organize your own Realm Personas in one workspace—shaping character lore, visual identity candidates, voice auditions, and local post drafts before syncing profile updates to Realm.
+Create a Realm Persona, try different portraits and voices, and draft posts. Review changes before saving the profile to Realm.
 
 ---
 
@@ -32,7 +32,7 @@ Welcome to Realm Persona Studio! Design, refine, and organize your own Realm Per
 
 ## PC & AI Model Requirements
 
-Configure the AI capabilities below in **AI Config** inside Realm Persona Studio. Model installation, local runtimes, and shared cloud connections are managed in **Nimi Home** on your primary PC:
+Use the **Nimi** button on the side to choose models for the tools you want to use. Model installation, local runtimes, and shared cloud connections are managed in **Nimi Home** on your primary PC:
 - **`text.generate` (Text Generation)**: Used for persona concept drafting, profile suggestions, and post copy refinement.
 - **`image.generate` (Image Generation)** *(optional)*: Used to generate character portrait and visual reference candidates.
 - **`audio.synthesize` (Speech Synthesis)** *(optional)*: Used to synthesize and audition spoken persona lines.
@@ -44,7 +44,7 @@ Configure the AI capabilities below in **AI Config** inside Realm Persona Studio
 - **Private Storage on Your PC**: Unpublished creation drafts, post drafts, local schedule candidates, creative history, and imported image references are stored in Nimi's private App storage on your host PC. Edit local drafts and assets from one client at a time—concurrent edits across multiple windows are not automatically merged. Non-sensitive interface language preferences in browser local storage inside the desktop Host technical profile may remain after uninstalling the app.
 - **Realm Sync & AI Routing**: Supported owner persona reads and updates use your signed-in Nimi account over a protected session. AI co-writing follows your selected Local or Cloud route; when using a Cloud route, only the draft input needed for that request is sent to the chosen provider.
 - **Desktop, Web & Mobile Access**: The desktop app launches from Nimi Home and follows its active account. The hosted Web companion is available from the [Nimi App Storefront](https://nimi.ai/apps/realm-persona-studio) or [realm-persona-studio.nimi.xyz](https://realm-persona-studio.nimi.xyz/) using official Nimi sign-in—first-time Web access requires one-time confirmation in Nimi Home (**Settings → Account Security → Remote access**), and your host PC's Nimi Home and Runtime must remain online and reachable. Narrow windows collapse the sidebar by default; use the top-left menu button to reopen navigation. Android is currently for local testing only and not yet generally released.
-- **Disconnecting & Signing Out**: Signing out waits for pending saves and prompts before discarding unsaved edits. If the network or session drops, private views close immediately and in-flight generations are not replayed; reconnecting restores previously saved records. Closing a browser tab does not stop your PC Runtime.
+- **Disconnecting & Signing Out**: Save before signing out from the Nimi button. While edits are pending, the Studio profile menu also lets you review them before leaving. If the network or session drops, private views close immediately and in-flight generations are not replayed; reconnecting restores previously saved records. Closing a browser tab does not stop your PC Runtime.
 
 ---
 

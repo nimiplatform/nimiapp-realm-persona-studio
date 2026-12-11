@@ -31,7 +31,6 @@ import { PersonaSettingsPage } from './features/persona-settings/persona-setting
 import { PersonaListPage } from './features/persona-list/persona-list-page.js';
 import { PersonaContentManagementPage } from './features/persona-content-management/persona-content-management-page.js';
 import { AssetsLibraryPage } from './features/assets-library/assets-library-page.js';
-import { StudioAIConfigPage } from './features/ai-config/studio-ai-config-page.js';
 import { ownerPortfolioListQueryKey } from './features/persona-detail/use-persona-detail-query.js';
 import {
   PERSONA_ARCHETYPES,
@@ -350,7 +349,6 @@ export function PreviewShell() {
             <Route path="/portfolio/:personaId/posts" element={<PreviewPersonaPage page={PersonaPostsPage} />} />
             <Route path="/portfolio/:personaId/posts/manage" element={<PreviewPersonaPage page={PersonaContentManagementPage} />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />
-            <Route path="/ai-config" element={<StudioAIConfigPage />} />
             <Route path="/preview/create-reference-sources" element={<PreviewCreateReferenceSources />} />
             <Route path="/preview/create-describe" element={<PreviewCreateDescribe />} />
             <Route path="*" element={<Navigate to="/portfolio/visual-xiaomi" replace />} />

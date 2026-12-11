@@ -10,7 +10,6 @@ import {
   Moon,
   PanelLeft,
   Plus,
-  SlidersHorizontal,
   Sun,
   UserRound,
 } from 'lucide-react';
@@ -45,7 +44,6 @@ export const STUDIO_SIDEBAR_PREFERENCE_STORAGE_PATH = 'shell/sidebar.json';
 
 const navigationItems = [
   { to: '/assets', labelKey: 'shell.nav.assets', Icon: Image },
-  { to: '/ai-config', labelKey: 'shell.nav.aiConfig', Icon: SlidersHorizontal },
 ] as const;
 
 const myPersonasNavigationItem = {
@@ -220,9 +218,8 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
   const { locale, setLocale, t } = useStudioI18n();
   const { scheme, setScheme } = useNimiTheme();
   const { session, snapshot } = useStudioShell();
-  const requestLeave = useStudioLeaveRequest();
+  const { requestLeave, hasPendingEdits } = useStudioLeaveRequest();
   const authUser = snapshot.identity.status === 'signed-in' ? snapshot.identity.user : null;
-  const [accountError, setAccountError] = useState<string | undefined>();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [schemePersistFailed, setSchemePersistFailed] = useState(false);
@@ -303,7 +300,7 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
           user={accountUser}
           ariaLabel={t('shell.account.menu')}
           className="w-[min(320px,calc(100vw-24px))]"
-          statusMessage={accountError ?? (schemePersistFailed ? t('shell.account.schemePersistFailed') : undefined)}
+          statusMessage={schemePersistFailed ? t('shell.account.schemePersistFailed') : hasPendingEdits ? t('shell.account.saveBeforeExit') : undefined}
           items={[
             {
               id: 'owner-portfolio',
@@ -311,19 +308,11 @@ function AccountMenu({ collapsed }: { collapsed: boolean }) {
               icon: <UserRound size={16} strokeWidth={1.8} />,
               onSelect: () => navigateTo('/portfolio'),
             },
-            {
-              id: 'ai-config',
-              label: t('shell.account.aiConfig'),
-              icon: <SlidersHorizontal size={16} strokeWidth={1.8} />,
-              onSelect: () => navigateTo('/ai-config'),
-            },
           ]}
           footerItems={[
-            ...(session?.account.kind === 'app-session' ? [
+            ...(hasPendingEdits && session?.account.kind === 'app-session' ? [
               { id: 'nimi-disconnect', label: t('shell.account.disconnect'), onSelect: () => { setOpen(false); requestLeave(() => session.disconnectRuntime()); } },
               { id: 'nimi-sign-out', label: t('shell.account.signOut'), onSelect: () => { setOpen(false); requestLeave(() => { if (session.account.kind === 'app-session') void session.account.signOut(); }); } },
-            ] : session?.account.kind === 'home-managed' ? [
-              { id: 'nimi-owner', label: t('shell.account.manageNimi'), onSelect: () => { setOpen(false); if (session.account.kind === 'home-managed') void session.account.openAccountOwner().catch(error => { if (!scope.signal.aborted) setAccountError(error instanceof Error ? error.message : String(error)); }); } },
             ] : []),
             {
               id: 'language',
@@ -490,8 +479,7 @@ export function StudioSidebar({
           </div>
         </SidebarSection>
 
-        <div className={`flex shrink-0 flex-col gap-2 pt-1 ${collapsed ? 'items-center' : ''}`}>
-          <nimi-status-pill variant={collapsed ? 'icon' : 'compact'} align="end" />
+        <div className={`flex shrink-0 flex-col pt-1 ${collapsed ? 'items-center' : ''}`}>
           <AccountMenu collapsed={collapsed} />
         </div>
       </div>

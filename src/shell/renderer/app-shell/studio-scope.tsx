@@ -17,7 +17,6 @@ export type StudioShellContextValue = {
   readonly scope: StudioScope | null;
   readonly viewKey: string | null;
   readonly connected: boolean;
-  readonly openModelDrawer: (slotId?: string) => void;
 };
 
 const REVOCATION_REASON_CODES = new Set([
@@ -102,8 +101,7 @@ export function StudioShellProvider({
       setSnapshot(explicitSession.getSnapshot());
       const currentShell = getNimiShell();
       let cleanupShell: (() => void) | undefined;
-      if (currentShell && typeof currentShell.attachSession === 'function') {
-        currentShell.attachSession(explicitSession, { autoStart: false });
+      if (currentShell) {
         setShell(currentShell);
         const onRevoked = () => setRevoked(true);
         currentShell.addEventListener('nimi:revoked', onRevoked);
@@ -179,9 +177,6 @@ export function StudioShellProvider({
       scope: resolved.scope,
       viewKey: resolved.viewKey,
       connected: resolved.connected,
-      openModelDrawer: (slotId?: string) => {
-        shell?.openModelDrawer(slotId);
-      },
     };
   }, [explicitSession, shell, snapshot, isMobile, revoked]);
 

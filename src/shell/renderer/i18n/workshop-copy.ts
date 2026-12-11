@@ -1,6 +1,6 @@
 export const workshopEnglishCopy = {
   'assets.error.runtimeImageConfigurationUnavailable': 'Image generation is not ready. Check the selected image model and its local runtime environment. Your description is still in the editor.',
-  'assets.error.runtimeVoiceConfigurationUnavailable': 'Voice generation needs a complete AI configuration. Choose a speech synthesis model in AI settings, then try again. Your script is preserved.',
+  'assets.error.runtimeVoiceConfigurationUnavailable': 'Your script is still here. Choose a speech model using the Nimi button on the side, then try again.',
   'overview.preview.savedInRealm': 'Saved in Realm',
   'workshop.save.required': 'Please fill in this field.',
   'workshop.finish.draftCleanupFailed':
@@ -117,9 +117,7 @@ export const workshopEnglishCopy = {
   'workshop.ai.stale':
     'You’ve edited this field since the suggestion was made. Generate a fresh suggestion to keep your changes.',
   'workshop.ai.discard': 'Dismiss suggestions',
-  'workshop.ai.failed':
-    'AI couldn’t complete this suggestion. Your writing is unchanged. Try again or check AI settings.',
-  'workshop.ai.configure': 'AI settings',
+  'workshop.ai.failed': 'Could not prepare suggestions. Your writing is unchanged. Try again or continue editing.',
   'workshop.save.dirty': 'You have unsaved changes',
   'workshop.save.clean': 'No unsaved changes',
   'workshop.save.action': 'Save changes to Realm',
@@ -141,7 +139,7 @@ export const workshopEnglishCopy = {
 
 export const workshopChineseCopy: Record<keyof typeof workshopEnglishCopy, string> = {
   'assets.error.runtimeImageConfigurationUnavailable': '图像生成尚未就绪。请检查所选图像模型及其本机运行环境，你的描述仍保留在输入框中。',
-  'assets.error.runtimeVoiceConfigurationUnavailable': "语音生成尚未配置完整。请在 AI 设置中选择语音合成模型后重试，你的脚本已保留。",
+  'assets.error.runtimeVoiceConfigurationUnavailable': '脚本仍在编辑器中。请用侧边的 Nimi 按钮选择语音模型后重试。',
   'overview.preview.savedInRealm': '已保存到 Realm',
   'workshop.save.required': '请填写这一项。',
   'workshop.finish.draftCleanupFailed': '角色已经创建，但暂时没能从草稿列表中移除这份本地草稿。',
@@ -240,8 +238,7 @@ export const workshopChineseCopy: Record<keyof typeof workshopEnglishCopy, strin
   'workshop.ai.adopted': '已放入你的草稿',
   'workshop.ai.stale': '这条内容在生成建议后又被你改过了。请重新生成建议，保留你的最新想法。',
   'workshop.ai.discard': "忽略这些建议",
-  'workshop.ai.failed': 'AI 暂时没能完成建议，你写的内容没有改变。可以重试，或检查 AI 设置。',
-  'workshop.ai.configure': 'AI 设置',
+  'workshop.ai.failed': '暂时无法生成建议。原文没有改动，可以重试或继续编辑。',
   'workshop.save.dirty': '有修改尚未保存',
   'workshop.save.clean': '没有未保存的修改',
   'workshop.save.action': "保存修改到 Realm",
