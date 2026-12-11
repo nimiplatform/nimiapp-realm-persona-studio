@@ -119,7 +119,7 @@ export function ReferenceImageCard({
 
       <OverlayShell
         open={referenceImageEditorOpen}
-        size="M"
+        size="md"
         onClose={() => onEditorOpenChange(false)}
         title={(
           <div className="ras-visual-change__title-row">
@@ -142,7 +142,7 @@ export function ReferenceImageCard({
             <Button tone="secondary" onClick={() => onEditorOpenChange(false)}>{t('common.cancel')}</Button>
           </div>
         )}
-        dataTestId="create-reference-image-dialog"
+        data-testid="create-reference-image-dialog"
       >
         <div className="ras-visual-change">
           <input

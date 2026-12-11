@@ -68,7 +68,7 @@ describe('reference image source adoption', () => {
     let index: unknown = [];
     const capability = detectLocalAssetImportCapability({
       ai: { artifacts: {
-        upload: async () => ({ artifactId: 'artifact-import', mimeType: 'image/png', sizeBytes: 3 }),
+        uploadStream: async () => ({ artifactId: 'artifact-import', mimeType: 'image/png', sizeBytes: 3 }),
         read: async () => ({ bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/png', sizeBytes: 3 }),
       } },
       storage: {

@@ -14,14 +14,14 @@ type Operations = Extract<LocalImportCapabilityStatus, { available: true }>['ope
 type JsonValue = Awaited<ReturnType<Operations['storage']['readJson']>>['value'];
 function protectedOperations() {
   const values = new Map<string, JsonValue>();
-  const upload = vi.fn<Operations['artifacts']['upload']>(async () => ({ artifactId: 'artifact-edited', mimeType: 'image/jpeg', sizeBytes: 3 }));
+  const uploadStream = vi.fn<Operations['artifacts']['uploadStream']>(async () => ({ artifactId: 'artifact-edited', mimeType: 'image/jpeg', sizeBytes: 3 }));
   const read = vi.fn<Operations['artifacts']['read']>(async () => ({ bytes, mimeType: 'image/jpeg', sizeBytes: 3 }));
   const readJson = vi.fn<Operations['storage']['readJson']>(async (path) => ({ value: values.get(path) ?? [], sizeBytes: 2 }));
   const writeJson = vi.fn<Operations['storage']['writeJson']>(async (path, value) => { values.set(path, value); return { value, sizeBytes: 2 }; });
   const capability = { available: true, evidence: 'test protected operations', operations: {
-    artifacts: { upload, read }, storage: { readJson, writeJson },
+    artifacts: { uploadStream, read }, storage: { readJson, writeJson },
   } } satisfies LocalImportCapabilityStatus;
-  return { capability, values, upload, read, writeJson };
+  return { capability, values, uploadStream, read, writeJson };
 }
 beforeEach(() => { readPreview.mockReset(); });
 
@@ -29,7 +29,7 @@ describe('edited image durable candidate', () => {
   it('uploads once and reopens the reviewed candidate from compact artifact metadata', async () => {
     const operations = protectedOperations();
     expect(await saveLocalImageEditCandidate(studioTestScope, persona, bytes, 'Owner crop and effects', operations.capability)).toEqual({ ok: true });
-    expect(operations.upload).toHaveBeenCalledWith({ bytes, mimeType: 'image/jpeg' });
+    expect(operations.uploadStream).toHaveBeenCalledWith({ body: bytes, signal: studioTestScope.signal, mimeType: 'image/jpeg' });
     expect(operations.read).toHaveBeenCalledWith('artifact-edited');
     expect(JSON.stringify([...operations.values.values()])).not.toContain('data:');
     readPreview.mockResolvedValue('data:image/jpeg;base64,AQID');
@@ -44,7 +44,7 @@ describe('edited image durable candidate', () => {
     const operations = protectedOperations();
     expect(await saveLocalImageEditCandidate(studioTestScope, persona, new Uint8Array(LOCAL_IMPORT_MAX_BYTES + 1), 'Edit', operations.capability))
       .toEqual({ ok: false, failure: 'file-too-large' });
-    expect(operations.upload).not.toHaveBeenCalled();
+    expect(operations.uploadStream).not.toHaveBeenCalled();
     expect(await saveLocalImageEditCandidate(studioTestScope, persona, bytes, 'Edit', {
       available: false, reasonCode: 'capability-unavailable', reason: 'Missing carrier', evidence: 'test',
     })).toEqual({ ok: false, failure: 'capability-unavailable' });
@@ -52,7 +52,7 @@ describe('edited image durable candidate', () => {
 
   it('rejects mismatched artifact metadata without writing a candidate', async () => {
     const operations = protectedOperations();
-    operations.upload.mockResolvedValue({ artifactId: 'artifact-edited', mimeType: 'image/png', sizeBytes: 3 });
+    operations.uploadStream.mockResolvedValue({ artifactId: 'artifact-edited', mimeType: 'image/png', sizeBytes: 3 });
     expect(await saveLocalImageEditCandidate(studioTestScope, persona, bytes, 'Edit', operations.capability))
       .toEqual({ ok: false, failure: 'artifact-unavailable' });
     expect(operations.writeJson).not.toHaveBeenCalled();

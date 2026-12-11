@@ -24,7 +24,7 @@ export async function saveLocalImageEditCandidate(scope: StudioScope,
   }
   const { artifacts, storage } = capability.operations;
   try {
-    const uploaded = await artifacts.upload({ bytes, mimeType: 'image/jpeg' });
+    const uploaded = await artifacts.uploadStream({ body: bytes, signal: scope.signal, mimeType: 'image/jpeg' });
     const artifactId = referenceImageArtifactId(uploaded.artifactId);
     if (!artifactId || uploaded.mimeType !== 'image/jpeg' || uploaded.sizeBytes !== bytes.byteLength) {
       return { ok: false, failure: 'artifact-unavailable' };

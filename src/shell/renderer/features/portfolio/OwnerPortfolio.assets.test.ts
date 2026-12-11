@@ -10,7 +10,7 @@ describe('visual identity change dialog', () => {
   it('hard-cuts the visual action to the focused three-source dialog', () => {
     const component = source('src/shell/renderer/features/portfolio/OwnerPortfolio.assets.tsx');
 
-    expect(component).toContain('dataTestId="persona-visual-identity-dialog"');
+    expect(component).toContain('data-testid="persona-visual-identity-dialog"');
     expect(component).toContain("type VisualIdentityMode = 'upload' | 'assets' | 'ai' | 'url'");
     expect(component).toContain('fileInputRef.current?.click()');
     expect(component).toContain('data-testid="visual-existing-assets"');
@@ -88,7 +88,7 @@ describe('persona hero voice entry', () => {
     expect(shell).toContain('resolvePersonaVoiceSummary');
     expect(shell).toContain('<PersonaVoiceEditorDialog');
     expect(component).toContain('export function PersonaVoiceEditorDialog');
-    expect(component).toContain('dataTestId="persona-voice-editor-dialog"');
+    expect(component).toContain('data-testid="persona-voice-editor-dialog"');
     expect(styles).toContain('.ras-persona-hero__avatar-voice');
   });
 
@@ -117,7 +117,7 @@ describe('voice change dialog', () => {
     const copy = source('src/shell/renderer/i18n/studio-copy.ts');
     const styles = source('src/shell/renderer/styles.css');
 
-    expect(component).toContain('dataTestId="persona-voice-editor-dialog"');
+    expect(component).toContain('data-testid="persona-voice-editor-dialog"');
     expect(component).toContain("type VoiceChangeMode = 'upload' | 'candidates' | 'ai'");
     expect(component).toContain('accept="audio/*"');
     expect(component).toContain('data-testid="voice-upload-selection"');

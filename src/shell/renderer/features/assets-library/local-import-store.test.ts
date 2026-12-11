@@ -9,10 +9,10 @@ import type { StudioScope } from '../../app-shell/studio-scope.js';
 function setup() {
   let value: unknown = [];
   const media = new Map<string, { bytes: Uint8Array; mimeType: string; sizeBytes: number }>();
-  const upload = vi.fn(async (input: { bytes: Uint8Array; mimeType: string }) => {
+  const uploadStream = vi.fn(async (input: { body: Uint8Array; mimeType: string }) => {
     const artifactId = 'artifact-' + media.size;
-    media.set(artifactId, { ...input, sizeBytes: input.bytes.byteLength });
-    return { artifactId, sizeBytes: input.bytes.byteLength, mimeType: input.mimeType };
+    media.set(artifactId, { bytes: input.body, mimeType: input.mimeType, sizeBytes: input.body.byteLength });
+    return { artifactId, sizeBytes: input.body.byteLength, mimeType: input.mimeType };
   });
   const read = vi.fn(async (id: string) => {
     const item = media.get(id);
@@ -21,11 +21,11 @@ function setup() {
   });
   const writeJson = vi.fn(async (_path: string, next: unknown) => { value = structuredClone(next); });
   const readJson = vi.fn(async () => ({ value: structuredClone(value) }));
-  const capability = detectLocalAssetImportCapability({ ai: { artifacts: { upload, read } }, storage: { readJson, writeJson } });
+  const capability = detectLocalAssetImportCapability({ ai: { artifacts: { uploadStream, read } }, storage: { readJson, writeJson } });
   const file = (name = 'portrait.png') => ({
     name, type: 'image/png', size: 3, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
   }) as File;
-  return { capability, file, upload, read, writeJson, readJson, media, value: () => value };
+  return { capability, file, uploadStream, read, writeJson, readJson, media, value: () => value };
 }
 
 describe('protected local asset import', () => {
@@ -33,13 +33,13 @@ describe('protected local asset import', () => {
     expect(classifyLocalImportMime(' IMAGE/PNG ')).toBe('image');
     for (const mime of ['audio/mpeg', 'image/svg+xml', 'video/mp4', 'application/pdf']) expect(classifyLocalImportMime(mime)).toBeNull();
   });
-  it('rejects unavailable, empty, oversized and unsupported inputs before upload', async () => {
+  it('rejects unavailable, empty, oversized and unsupported inputs before uploadStream', async () => {
     const s = setup();
     expect(await importLocalAssetFile(studioTestScope, s.file(), detectLocalAssetImportCapability({}))).toMatchObject({ ok: false, failure: 'capability-unavailable' });
     expect(await importLocalAssetFile(studioTestScope, { ...s.file(), type: 'audio/wav' } as File, s.capability)).toMatchObject({ ok: false, failure: 'unsupported-media-type' });
     expect(await importLocalAssetFile(studioTestScope, { ...s.file(), size: 0 } as File, s.capability)).toMatchObject({ ok: false, failure: 'unsupported-media-type' });
     expect(await importLocalAssetFile(studioTestScope, { ...s.file(), size: LOCAL_IMPORT_MAX_BYTES + 1 } as File, s.capability)).toMatchObject({ ok: false, failure: 'file-too-large' });
-    expect(s.upload).not.toHaveBeenCalled();
+    expect(s.uploadStream).not.toHaveBeenCalled();
   });
   it('persists only metadata and restores the exact Runtime artifact', async () => {
     const s = setup();
@@ -83,10 +83,10 @@ describe('protected local asset import', () => {
     const setupClient = () => {
       let value: unknown = [];
       const media = new Map<string, { bytes: Uint8Array; mimeType: string; sizeBytes: number }>();
-      const upload = vi.fn(async (input: { bytes: Uint8Array; mimeType: string }) => {
+      const uploadStream = vi.fn(async (input: { body: Uint8Array; mimeType: string }) => {
         const artifactId = `artifact-${media.size}`;
-        media.set(artifactId, { ...input, sizeBytes: input.bytes.byteLength });
-        return { artifactId, sizeBytes: input.bytes.byteLength, mimeType: input.mimeType };
+        media.set(artifactId, { bytes: input.body, mimeType: input.mimeType, sizeBytes: input.body.byteLength });
+        return { artifactId, sizeBytes: input.body.byteLength, mimeType: input.mimeType };
       });
       const read = vi.fn(async (id: string) => {
         const item = media.get(id);
@@ -97,8 +97,8 @@ describe('protected local asset import', () => {
       const readJson = vi.fn(async () => ({ value: structuredClone(value) }));
       const removeJson = vi.fn(async () => undefined);
       return {
-        client: { ai: { artifacts: { upload, read } }, storage: { readJson, writeJson, removeJson } },
-        upload, read, writeJson, readJson,
+        client: { ai: { artifacts: { uploadStream, read } }, storage: { readJson, writeJson, removeJson } },
+        uploadStream, read, writeJson, readJson,
       };
     };
     const clientA = setupClient();
@@ -130,10 +130,10 @@ describe('protected local asset import', () => {
     } as File;
     const imported = await importLocalAssetFile(sessionScope, file, capability);
     expect(imported).toMatchObject({ ok: true, record: { title: 'reconnected.png', artifactId: 'artifact-0' } });
-    expect(clientA.upload).not.toHaveBeenCalled();
+    expect(clientA.uploadStream).not.toHaveBeenCalled();
     expect(clientA.read).not.toHaveBeenCalled();
     expect(clientA.writeJson).not.toHaveBeenCalled();
-    expect(clientB.upload).toHaveBeenCalledTimes(1);
+    expect(clientB.uploadStream).toHaveBeenCalledTimes(1);
     expect(clientB.read).toHaveBeenCalledTimes(1);
     expect(clientB.writeJson).toHaveBeenCalledTimes(1);
   });

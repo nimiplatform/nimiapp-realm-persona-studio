@@ -102,11 +102,11 @@ export function WorldPicker({
     <OverlayShell
       open={open}
       kind="dialog"
-      size="S"
+      size="sm"
       onClose={onClose}
       title={t('create.world.select')}
       footer={<div className="text-center text-xs text-[var(--nimi-text-muted)]">{t('create.world.selectionNote')}</div>}
-      dataTestId="realm-persona-world-picker"
+      data-testid="realm-persona-world-picker"
     >
       <div className="grid gap-4">
         {unavailableWorlds.length > 0 ? <InlineAlert tone="warning">{t('create.world.partialUnavailable', { count: unavailableWorlds.length })}</InlineAlert> : null}

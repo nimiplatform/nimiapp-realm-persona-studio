@@ -216,7 +216,7 @@ describe('Create Realm Persona workspace v2 shell', () => {
 
     expect(source).toContain('OverlayShell');
     expect(source).toContain('kind="dialog"');
-    expect(source).toContain('size="S"');
+    expect(source).toContain('size="sm"');
     expect(source).toContain('SearchField');
     expect(source).toContain('role="radiogroup"');
     expect(source).toContain('role="radio"');

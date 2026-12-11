@@ -11,7 +11,7 @@ locales:
   en:
     display_name: Realm Persona Studio
     summary: Create and manage your own Realm Personas—shape character lore, visual candidates, voice auditions, and local drafts before syncing profiles to Realm.
-  zh:
+  zh-CN:
     display_name: 角色工坊
     summary: 创建和管理自己的 Realm Persona，维护角色资料与创作草稿。
 surface_tone: auto

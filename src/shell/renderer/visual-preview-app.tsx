@@ -167,7 +167,7 @@ function PreviewCreateReferenceSources() {
               </button>
               <OverlayShell
                 open={editorOpen}
-                size="M"
+                size="md"
                 onClose={() => setEditorOpen(false)}
                 title={(
                   <div className="ras-visual-change__title-row">
@@ -190,7 +190,7 @@ function PreviewCreateReferenceSources() {
                     <Button tone="secondary" onClick={() => setEditorOpen(false)}>{translateStudioCopy('common.cancel')}</Button>
                   </div>
                 )}
-                dataTestId="create-reference-image-dialog"
+                data-testid="create-reference-image-dialog"
               >
                 <div className="ras-visual-change">
                   <input

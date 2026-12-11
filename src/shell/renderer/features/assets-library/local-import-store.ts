@@ -9,12 +9,12 @@ import type { AssetLibraryMediaKind } from './asset-library-data.js';
 
 // @nimi-authority: rule.realm-persona-studio.asset.r015
 type Artifacts = NimiAppRuntimeClient['ai']['artifacts'];
-type UploadMime = Parameters<Artifacts['upload']>[0]['mimeType'];
+type UploadMime = Parameters<Artifacts['uploadStream']>[0]['mimeType'];
 // Keep this set within the installed SDK/Kit contract. Audio admission requires the upstream release.
 export const LOCAL_IMPORT_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const satisfies readonly UploadMime[];
 export const LOCAL_IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 export const LOCAL_IMPORT_STORAGE_PATH = 'assets/imported.json';
-export const LOCAL_IMPORT_CAPABILITY_EVIDENCE = 'client.ai.artifacts.upload/read and protected client.storage.readJson/writeJson';
+export const LOCAL_IMPORT_CAPABILITY_EVIDENCE = 'client.ai.artifacts.uploadStream/read and protected client.storage.readJson/writeJson';
 export type LocalImportedAssetRecord = {
   id: string;
   mediaKind: AssetLibraryMediaKind;
@@ -28,7 +28,7 @@ export type LocalImportedAssetRecord = {
 };
 export type LocalImportFile = File;
 type LocalAssetImportOperation = {
-  artifacts: Pick<Artifacts, 'upload' | 'read'>;
+  artifacts: Pick<Artifacts, 'uploadStream' | 'read'>;
   storage: Pick<StudioProtectedJsonStorage, 'readJson' | 'writeJson'>;
 };
 export type LocalImportCapabilityStatus =
@@ -58,7 +58,7 @@ export function classifyLocalImportMime(value: unknown): AssetLibraryMediaKind |
 }
 export function detectLocalAssetImportCapability(client: unknown): LocalImportCapabilityStatus {
   if (!record(client) || !record(client.ai) || !record(client.ai.artifacts) || !record(client.storage)
-    || typeof client.ai.artifacts.upload !== 'function' || typeof client.ai.artifacts.read !== 'function'
+    || typeof client.ai.artifacts.uploadStream !== 'function' || typeof client.ai.artifacts.read !== 'function'
     || typeof client.storage.readJson !== 'function' || typeof client.storage.writeJson !== 'function') return unavailable;
   const typed = client as unknown as NimiAppRuntimeClient;
   return { available: true, operations: { artifacts: typed.ai.artifacts, storage: typed.storage }, evidence: LOCAL_IMPORT_CAPABILITY_EVIDENCE };
@@ -79,7 +79,7 @@ export function getLocalAssetImportCapability(scope: StudioScope): LocalImportCa
       available: true,
       operations: {
         artifacts: {
-          upload: (...args) => callArtifacts((artifacts) => artifacts.upload(...args)),
+          uploadStream: (...args) => callArtifacts((artifacts) => artifacts.uploadStream(...args)),
           read: (...args) => callArtifacts((artifacts) => artifacts.read(...args)),
         },
         storage,
@@ -139,7 +139,7 @@ export async function importLocalAssetFile(scope: StudioScope, file: LocalImport
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.byteLength !== file.size) return failure('local-import-result-invalid', 'The selected file changed while being read.');
     scope.signal.throwIfAborted();
-    const uploaded = await capability.operations.artifacts.upload({ bytes, mimeType });
+    const uploaded = await capability.operations.artifacts.uploadStream({ body: bytes, signal: scope.signal, mimeType });
     const asset = normalizeLocalImportedAssetRecord({
       ...uploaded, id: createLocalAssetId(), sourceKind: 'imported', mediaKind: classifyLocalImportMime(mimeType),
       title: file.name, createdAt: new Date().toISOString(),

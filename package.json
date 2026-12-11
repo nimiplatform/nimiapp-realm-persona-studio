@@ -3,9 +3,9 @@
   "version": "0.1.8",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.34.7",
+  "packageManager": "pnpm@10.34.9",
   "engines": {
-    "node": ">=24.0.0",
+    "node": ">=24.24.0 <25.0.0",
     "pnpm": ">=10.0.0"
   },
   "scripts": {
@@ -63,7 +63,7 @@
     "vite": "^8.3.8",
     "vitest": "^4.1.7",
     "yaml": "^2.9.0",
-    "@nimiplatform/app-tools": "^0.16.0-rc.37",
+    "@nimiplatform/app-tools": "^0.16.0-rc.43",
     "@nimiplatform/nimi-coding": "0.7.1"
   },
   "dependencies": {
@@ -80,9 +80,9 @@
     "react-router-dom": "^7.15.1",
     "scheduler": "^0.27.0",
     "zustand": "^5.0.13",
-    "@nimiplatform/sdk": "^0.24.0-rc.20",
-    "@nimiplatform/app-shell": "^0.24.0-rc.32",
-    "@nimiplatform/kit": "^0.24.0-rc.32"
+    "@nimiplatform/sdk": "^0.25.0-rc.1",
+    "@nimiplatform/app-shell": "^0.25.0-rc.1",
+    "@nimiplatform/kit": "^0.25.0-rc.2"
   },
   "author": "Nimi Team",
   "license": "MIT"

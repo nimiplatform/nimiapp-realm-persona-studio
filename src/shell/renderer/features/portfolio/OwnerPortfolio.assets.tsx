@@ -186,7 +186,7 @@ export function PersonaVisualIdentityDialog({
     <>
       <OverlayShell
         open={open}
-        size="M"
+        size="md"
         panelStyle={{ width: '650px' }}
         onClose={onClose}
         title={(
@@ -218,7 +218,7 @@ export function PersonaVisualIdentityDialog({
             </Button>
           </div>
         )}
-        dataTestId="persona-visual-identity-dialog"
+        data-testid="persona-visual-identity-dialog"
       >
         <VisualIdentityChangeEditor
           persona={persona}
@@ -231,7 +231,7 @@ export function PersonaVisualIdentityDialog({
 
       <OverlayShell
         open={imageEditorOpen}
-        size="XL"
+        size="xl"
         onClose={() => setImageEditorOpen(false)}
         title={t('assets.imageEditor.title')}
         description={t('assets.imageEditor.description')}
@@ -242,7 +242,7 @@ export function PersonaVisualIdentityDialog({
             <Button tone="secondary" onClick={() => setImageEditorOpen(false)}>{t('common.close')}</Button>
           </div>
         )}
-        dataTestId="persona-visual-image-editor-dialog"
+        data-testid="persona-visual-image-editor-dialog"
       >
         <VisualImageEditorWorkspace persona={persona} initialFile={imageEditorFile} onHistoryUpdated={refreshCreativeHistory} />
       </OverlayShell>
@@ -270,7 +270,7 @@ export function PersonaVoiceEditorDialog({
   return (
     <OverlayShell
       open={open}
-      size="M"
+      size="md"
       panelStyle={{ width: '650px' }}
       onClose={onClose}
       title={(
@@ -294,7 +294,7 @@ export function PersonaVoiceEditorDialog({
           <Button tone="secondary" onClick={onClose}>{t('common.cancel')}</Button>
         </div>
       )}
-      dataTestId="persona-voice-editor-dialog"
+      data-testid="persona-voice-editor-dialog"
     >
       <VoiceChangeEditor
         persona={persona}

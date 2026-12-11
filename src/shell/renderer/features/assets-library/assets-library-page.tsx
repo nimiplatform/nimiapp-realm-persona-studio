@@ -322,7 +322,7 @@ function AssetPreviewOverlay({
   return (
     <OverlayShell
       open={entry !== null}
-      size="L"
+      size="lg"
       title={entry?.title || t('assetsLibrary.preview.title')}
       description={entry ? t('assetsLibrary.preview.description', { source, provenance }) : undefined}
       onClose={onClose}
