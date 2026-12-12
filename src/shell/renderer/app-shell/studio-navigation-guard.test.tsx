@@ -49,8 +49,29 @@ it('protects explicit account exit and completes it only after an in-flight auto
   render(<RouterProvider router={router} />);
   fireEvent.click(screen.getByRole('button', { name: 'End App session' }));
   expect(exit).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(screen.getByText('Finish fixture save'));
   await act(async () => {});
   expect(exit).toHaveBeenCalledOnce();
   expect(screen.queryByRole('button', { name: 'End App session' })).toBeNull();
+});
+
+it('waits for a draft write before offering to discard changes that did not save', async () => {
+  function Draft() {
+    const [writing, setWriting] = useState(true);
+    useStudioNavigationGuard('profile', true, writing);
+    return <button onClick={() => setWriting(false)}>Fail draft save</button>;
+  }
+  const router = createMemoryRouter([
+    { path: '/', element: <StudioNavigationGuardProvider><Draft /></StudioNavigationGuardProvider> },
+    { path: '/away', element: <p>Destination</p> },
+  ]);
+  render(<RouterProvider router={router} />);
+  await act(async () => { await router.navigate('/away'); });
+  expect(router.state.location.pathname).toBe('/');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Fail draft save' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(router.state.location.pathname).toBe('/');
+  expect(await screen.findByRole('button', { name: 'Fail draft save' })).toBeTruthy();
 });

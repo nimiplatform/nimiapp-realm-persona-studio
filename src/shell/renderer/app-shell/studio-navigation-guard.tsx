@@ -50,9 +50,9 @@ export function StudioNavigationGuardProvider({ children }: { children: ReactNod
     : onlyPost ? 'posts.workspace.discardDescription' : 'persona.settings.discardDescription';
   return <NavigationGuardContext.Provider value={registry}>
     {children}
-    <ConfirmDialog open={blocker.state === 'blocked' || exitAction !== null}
+    <ConfirmDialog open={hasUnsaved && !pending && (blocker.state === 'blocked' || exitAction !== null)}
       title={t(onlyPost ? 'posts.workspace.discardTitle' : 'persona.settings.discardTitle')} message={t(message)}
-      confirmLabel={t('persona.settings.discardConfirm')} cancelLabel={t('common.cancel')} confirmTone="danger" loading={pending}
+      confirmLabel={t('persona.settings.discardConfirm')} cancelLabel={t('common.cancel')} confirmTone="danger"
       onConfirm={() => { if (pending || scope.signal.aborted) return; if (exitAction) { setExitAction(null); exitAction(); } else if (blocker.state === 'blocked') blocker.proceed(); }}
       onClose={() => { if (pending) return; setExitAction(null); if (blocker.state === 'blocked') blocker.reset(); }} />
   </NavigationGuardContext.Provider>;
