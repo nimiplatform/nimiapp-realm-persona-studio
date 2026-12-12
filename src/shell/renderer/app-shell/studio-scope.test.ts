@@ -3,11 +3,11 @@ import { getStudioClient } from './studio-platform.js';
 import { getStudioProtectedJsonStorage } from './studio-storage.js';
 import type { StudioScope } from './studio-scope.js';
 import { runStudioTextCandidate } from '../features/portfolio/studio-text-candidate.js';
-import { deferred } from '../../../test/studio-scope.js';
+import { createStudioTestScope, deferred } from '../../../test/studio-scope.js';
 
 function scoped(client: unknown) {
   const controller = new AbortController();
-  return { controller, scope: { client, signal: controller.signal, viewKey: 'unit' } as StudioScope };
+  return { controller, scope: { ...createStudioTestScope(client), signal: controller.signal } };
 }
 it('a closed scope rejects late JSON results and queued writes without changing clients', async () => {
   const read = deferred<{ value: unknown; sizeBytes: number }>();
@@ -42,6 +42,7 @@ it('cached protected JSON storage follows a sessionScope across reconnect to sco
   let live = scopeA.scope;
   const sessionScope: StudioScope = {
     get client() { return live.client; },
+    get features() { return live.features; },
     get signal() { return live.signal; },
     viewKey: 'view-1',
   };

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   getNimiShell,
   waitForNimiShell,
@@ -7,6 +7,7 @@ import {
   type NimiAppSessionSnapshot,
   type NimiShellElement,
 } from '@nimiplatform/app-shell';
+import type { RemoteRuntimeAppConnection } from '@nimiplatform/sdk/runtime/remote';
 
 export type StudioScope = NimiAppScope;
 
@@ -37,9 +38,21 @@ const EMPTY_SNAPSHOT: NimiAppSessionSnapshot = Object.freeze({
   webView: null,
 });
 
+type MobileAdmission = { identityKey: string; viewKey: string };
+
+function mobileAdmission(snapshot: NimiAppSessionSnapshot): MobileAdmission | null {
+  if (snapshot.identity.status !== 'signed-in' || snapshot.runtime.status !== 'connected') return null;
+  const remote: StudioScope['client'] & Partial<Pick<RemoteRuntimeAppConnection, 'primary' | 'sourceRevision'>> = snapshot.runtime.scope.client;
+  const bindingId = remote.primary?.bindingId;
+  const revision = remote.sourceRevision;
+  if (typeof bindingId !== 'string' || !bindingId.trim() || typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) return null;
+  const identityKey = snapshot.identity.viewKey;
+  return { identityKey, viewKey: JSON.stringify([identityKey, bindingId, revision]) };
+}
+
 function resolveSessionView(
   snapshot: NimiAppSessionSnapshot,
-  options: { readonly isMobile: boolean; readonly revoked: boolean },
+  options: { readonly isMobile: boolean; readonly revoked: boolean; readonly admission: MobileAdmission | null },
 ): { readonly scope: StudioScope | null; readonly viewKey: string | null; readonly connected: boolean } {
   if (
     options.revoked
@@ -64,11 +77,11 @@ function resolveSessionView(
       return { scope: null, viewKey: null, connected: false };
     }
     const scope = snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
-    return {
-      scope,
-      viewKey: snapshot.identity.viewKey,
-      connected: Boolean(scope),
-    };
+    const identityKey = snapshot.identity.viewKey;
+    const viewKey = options.admission?.identityKey === identityKey
+      ? options.admission.viewKey
+      : scope ? JSON.stringify([identityKey, scope.viewKey]) : null;
+    return { scope, viewKey, connected: Boolean(scope) };
   }
   if (snapshot.runtime.status === 'connected') {
     const scope = snapshot.runtime.scope;
@@ -168,8 +181,12 @@ export function StudioShellProvider({
   const isMobile = shell?.bootstrap.carrier === 'mobile'
     || (Boolean(explicitSession) && explicitSession?.account.kind === 'app-session');
 
+  const retainedMobile = useRef<MobileAdmission | null>(null);
+  const admission = isMobile && !snapshot.webView && snapshot.runtime.status === 'connected'
+    ? mobileAdmission(snapshot)
+    : retainedMobile.current;
   const value = useMemo<StudioShellContextValue>(() => {
-    const resolved = resolveSessionView(snapshot, { isMobile, revoked });
+    const resolved = resolveSessionView(snapshot, { isMobile, revoked, admission });
     return {
       shell,
       session: explicitSession ?? shell?.session ?? null,
@@ -178,7 +195,10 @@ export function StudioShellProvider({
       viewKey: resolved.viewKey,
       connected: resolved.connected,
     };
-  }, [explicitSession, shell, snapshot, isMobile, revoked]);
+  }, [explicitSession, shell, snapshot, isMobile, revoked, admission]);
+  useLayoutEffect(() => {
+    retainedMobile.current = isMobile && !snapshot.webView && value.viewKey ? admission : null;
+  }, [admission, isMobile, snapshot.webView, value.viewKey]);
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
 }

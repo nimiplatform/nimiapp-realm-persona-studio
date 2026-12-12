@@ -4,7 +4,7 @@ Draft a character, try portraits and voices, and review what will be saved to Re
 
 ## Editing and saving
 
-Write the backstory and sample dialogue by hand or ask for suggestions. Use the Nimi button on the side to choose text, image and speech models. A changed speech model refreshes the voices available for audition.
+Write the backstory and sample dialogue by hand or ask for suggestions. Choose text, image and speech models in Nimi Center under AI Models. A changed speech model refreshes the voices available for audition.
 
 Keep the local draft, image candidates and post ideas separate from the Realm profile. A profile save updates supported fields for the authenticated owner under the chosen visibility. A draft post or schedule still requires its own publishing action. Save pending changes before ending the session.
 

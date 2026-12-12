@@ -1,6 +1,6 @@
 export const workshopEnglishCopy = {
-  'assets.error.runtimeImageConfigurationUnavailable': 'Image generation is not ready. Check the selected image model and its local runtime environment. Your description is still in the editor.',
-  'assets.error.runtimeVoiceConfigurationUnavailable': 'Your script is still here. Choose a speech model using the Nimi button on the side, then try again.',
+  'assets.error.runtimeImageConfigurationUnavailable': 'No image model was available. Your description is still in the editor.',
+  'assets.error.runtimeVoiceConfigurationUnavailable': 'No speech model was available. Your script is still here.',
   'overview.preview.savedInRealm': 'Saved in Realm',
   'workshop.save.required': 'Please fill in this field.',
   'workshop.finish.draftCleanupFailed':
@@ -138,8 +138,8 @@ export const workshopEnglishCopy = {
 } as const;
 
 export const workshopChineseCopy: Record<keyof typeof workshopEnglishCopy, string> = {
-  'assets.error.runtimeImageConfigurationUnavailable': '图像生成尚未就绪。请检查所选图像模型及其本机运行环境，你的描述仍保留在输入框中。',
-  'assets.error.runtimeVoiceConfigurationUnavailable': '脚本仍在编辑器中。请用侧边的 Nimi 按钮选择语音模型后重试。',
+  'assets.error.runtimeImageConfigurationUnavailable': '本次生成没有可用的图像模型，描述已保留。',
+  'assets.error.runtimeVoiceConfigurationUnavailable': '本次试音没有可用的语音模型，脚本已保留。',
   'overview.preview.savedInRealm': '已保存到 Realm',
   'workshop.save.required': '请填写这一项。',
   'workshop.finish.draftCleanupFailed': '角色已经创建，但暂时没能从草稿列表中移除这份本地草稿。',

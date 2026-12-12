@@ -27,8 +27,7 @@ describe('Studio shell kit boundary', () => {
     expect(sidebar).toContain('SidebarSection');
     expect(sidebar).toContain('SidebarItem');
     expect(sidebar).toContain('ScrollArea');
-    expect(sidebar).toContain('AccountPanel');
-    expect(sidebar).toContain('Popover');
+    expect(sidebar).toContain('StudioPreferences');
     expect(sidebar).toContain('Button');
     expect(sidebar).toContain('IconButton');
     expect(sidebar).toContain('Tooltip');
@@ -37,7 +36,8 @@ describe('Studio shell kit boundary', () => {
   it('leaves Nimi configuration to the shell and preserves draft-aware exit', () => {
     const sidebar = sidebarSource();
     expect(sidebar).not.toMatch(/nimi-(status|model)-pill|openAccountOwner|\/ai-config/);
-    expect(sidebar).toContain('requestLeave');
+    expect(sidebar).not.toMatch(/AccountPanel|disconnectRuntime|signOut|useStudioShell/);
+    expect(shellLayoutSource()).toContain('shell.navigation.saveBeforeExit');
   });
 
   it('uses the owner persona roster as primary navigation and keeps global assets below it', () => {
@@ -120,11 +120,10 @@ describe('Studio shell kit boundary', () => {
     expect(styles).toContain('.ras-sidebar-brand-switcher:focus-visible .ras-sidebar-brand-switcher__icon');
   });
 
-  it('keeps locale switching inside the account popover', () => {
+  it('keeps locale and appearance switching alongside the portfolio', () => {
     const sidebar = sidebarSource();
 
-    expect(sidebar).toContain("id: 'language'");
-    expect(sidebar).toContain('footerItems');
+    expect(sidebar).toContain('persistThemeScheme');
     expect(sidebar).toContain("locale === 'en' ? 'locale.switchToChinese' : 'locale.switchToEnglish'");
     expect(sidebar).not.toContain('function LanguageSwitcher');
     expect(sidebar).not.toContain('SegmentedControl');

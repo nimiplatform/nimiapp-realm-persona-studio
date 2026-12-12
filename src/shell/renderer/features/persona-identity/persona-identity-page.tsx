@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.asset.r003
 import { useMemo, useState } from 'react';
@@ -203,7 +204,7 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
           </div>
         ) : null}
         {result && !result.ok ? (
-          <InlineAlert tone="danger" className="mt-3">
+          <InlineAlert tone="danger" className="mt-3" action={result.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="voice" />}>
             {translateVoiceFailure(result, t)}
           </InlineAlert>
         ) : null}

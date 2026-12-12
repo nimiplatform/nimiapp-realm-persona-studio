@@ -5,7 +5,12 @@ import { StudioScopeProvider, StudioShellProvider, type StudioScope } from '../s
 // Explicit component/operation fixtures only. They provide no Runtime bridge,
 // approval or inference result; tests supply the actual exercised operation doubles.
 export function createStudioTestScope(client: unknown = {}): StudioScope {
-  return { client: client as StudioScope['client'], signal: new AbortController().signal, viewKey: 'unit-scope' };
+  return {
+    client: client as StudioScope['client'],
+    features: { modelSettings: true, localAgents: false, agentManagement: false },
+    signal: new AbortController().signal,
+    viewKey: 'unit-scope',
+  };
 }
 
 export const studioTestScope = createStudioTestScope();

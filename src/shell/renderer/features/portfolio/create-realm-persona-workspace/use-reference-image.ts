@@ -127,7 +127,7 @@ export function useReferenceImage({
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const [referenceImageGenerationTarget, setReferenceImageGenerationTarget] = useState<ReferenceImageGenerationTarget | null>(null);
-  const [referenceImageFailure, setReferenceImageFailure] = useState<string | null>(null);
+  const [referenceImageFailure, setReferenceImageFailure] = useState<{ message: string; slotId?: 'main' | 'image' } | null>(null);
   const [referenceCandidateLoadFailures, setReferenceCandidateLoadFailures] = useState<Set<string>>(() => new Set());
   const [isImportingReferenceImage, setIsImportingReferenceImage] = useState(false);
   const [isOptimizingImagePrompt, setIsOptimizingImagePrompt] = useState(false);
@@ -177,7 +177,7 @@ export function useReferenceImage({
       if (!result.ok) {
         logCreateFlowFailure('create-flow.reference-image', result.cause);
         const message = translateCreateFlowFailure(result.cause, t);
-        setReferenceImageFailure(message);
+        setReferenceImageFailure({ message, slotId: result.failure === 'runtime-route-unbound' ? 'image' : undefined });
         const toastMessage = t('create.referenceFailed', { message });
         if (
           result.failure === 'runtime-capability-unavailable'
@@ -195,7 +195,7 @@ export function useReferenceImage({
       const url = result.referenceImageUrl;
       if (!url) {
         const message = t('create.reference.capabilityUnavailable');
-        setReferenceImageFailure(message);
+        setReferenceImageFailure({ message });
         nimiToast.info(message);
         return;
       }
@@ -274,7 +274,12 @@ export function useReferenceImage({
         nimiToast.success(t('create.imagePromptOptimized'));
       } else {
         logCreateFlowFailure('create-flow.image-prompt-optimize', result.cause);
-        nimiToast.danger(t('create.imagePromptOptimizeFailed', { message: translateCreateFlowFailure(result.cause, t) }));
+        const message = translateCreateFlowFailure(result.cause, t);
+        if (result.cause.kind === 'runtime-route-unbound') {
+          setReferenceImageFailure({ message, slotId: 'main' });
+        } else {
+          nimiToast.danger(t('create.imagePromptOptimizeFailed', { message }));
+        }
       }
     } finally {
       setIsOptimizingImagePrompt(false);

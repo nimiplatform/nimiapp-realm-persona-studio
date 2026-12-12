@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from '../studio-model-recovery.js';
 import { useId, useState } from 'react';
 import {
   Button,
@@ -20,6 +21,7 @@ export function DescribeStage({
   normalizedDraft,
   seedResult,
   isGeneratingSeed,
+  descriptionNeedsModel,
   isGeneratingDescription,
   updateDraft,
   onRunSeedGeneration,
@@ -30,6 +32,7 @@ export function DescribeStage({
   normalizedDraft: NormalizedCreateRealmPersonaDraft;
   seedResult: PersonaSeedGenerationResult | null;
   isGeneratingSeed: boolean;
+  descriptionNeedsModel: boolean;
   isGeneratingDescription: boolean;
   updateDraft: (patch: Partial<Record<SupplementKey | 'originalDescription', string>>) => void;
   onRunSeedGeneration: () => void;
@@ -154,9 +157,13 @@ export function DescribeStage({
           </aside>
         </div>
 
+        {descriptionNeedsModel && (!seedResult || seedResult.ok || seedResult.cause.kind !== 'runtime-route-unbound') ? (
+          <InlineAlert tone="info" action={<StudioModelRecovery slotId="main" onRetry={busy ? undefined : onRunDescriptionReroll} />}>{t('create.error.aiRouteUnbound')}</InlineAlert>
+        ) : null}
         {seedResult && !seedResult.ok ? (
           <div className="ras-create-studio__failure" role="status">
-            <InlineAlert tone={seedResult.cause.kind === 'runtime-route-unbound' ? 'info' : 'danger'}>
+            <InlineAlert tone={seedResult.cause.kind === 'runtime-route-unbound' ? 'info' : 'danger'}
+              action={seedResult.cause.kind === 'runtime-route-unbound' && <StudioModelRecovery slotId="main" onRetry={busy ? undefined : onRunSeedGeneration} />}>
               {seedResult.cause.kind === 'runtime-route-unbound'
                 ? translateCreateFlowFailure(seedResult.cause, t)
                 : t('create.seedGenerationFailed', { message: translateCreateFlowFailure(seedResult.cause, t) })}

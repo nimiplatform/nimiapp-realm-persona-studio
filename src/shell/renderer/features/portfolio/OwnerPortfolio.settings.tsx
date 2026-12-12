@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from './studio-model-recovery.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStudioNavigationGuard } from '../../app-shell/studio-navigation-guard.js';
@@ -318,7 +319,7 @@ export function PersonaSettingsForm({
               </Button>
             </div>
             {aiRequestFailed || (reviewResult && !reviewResult.ok) ? (
-              <InlineAlert tone="warning">
+              <InlineAlert tone="warning" action={reviewResult && !reviewResult.ok && reviewResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="main" />}>
                 {t('workshop.ai.failed')}
               </InlineAlert>
             ) : null}

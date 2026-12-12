@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from './studio-model-recovery.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
@@ -631,7 +632,7 @@ function VisualIdentityChangeEditor({
             </div>
           </div>
           {generationResult && !generationResult.ok ? (
-            <InlineAlert tone="danger">
+            <InlineAlert tone="danger" action={generationResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="image" />}>
               {translateVisualCandidateFailure(generationResult, t)}
             </InlineAlert>
           ) : null}
@@ -969,7 +970,7 @@ function VoiceChangeEditor({
             {voicePayload.changed ? t('assets.voiceNotice') : t(voiceDraft.scriptText.trim() ? 'voiceConfig.preset.choose' : 'assets.error.voiceDemoScriptMissing')}
           </InlineAlert>
           {synthesisResult && !synthesisResult.ok ? (
-            <InlineAlert tone="danger">
+            <InlineAlert tone="danger" action={synthesisResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="voice" />}>
               {translateVoiceCandidateFailure(synthesisResult, t)}
             </InlineAlert>
           ) : null}

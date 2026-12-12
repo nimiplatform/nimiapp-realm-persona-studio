@@ -203,7 +203,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     actions,
     flushDraft,
   });
-  const { isGeneratingDescription, runDescriptionReroll } = useDescriptionReroll({
+  const { descriptionNeedsModel, isGeneratingDescription, runDescriptionReroll } = useDescriptionReroll({
     draftKey,
     normalizedDraft,
     locale,
@@ -355,6 +355,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
           normalizedDraft={normalizedDraft}
           seedResult={seedResult}
           isGeneratingSeed={isGeneratingSeed}
+          descriptionNeedsModel={descriptionNeedsModel}
           isGeneratingDescription={isGeneratingDescription}
           updateDraft={actions.updateDraft}
           onRunSeedGeneration={() => void runSeedGeneration()}

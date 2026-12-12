@@ -9,6 +9,7 @@ import type {
 } from '@nimiplatform/sdk/app';
 import { getStudioClient } from '@renderer/app-shell/studio-platform.js';
 import {
+  isStudioTextRouteUnboundError,
   runStudioTextCandidate,
   runValidatedStudioTextCandidate,
   StudioTextCandidateValidationError,
@@ -112,6 +113,7 @@ export type RuntimeOwnerSettingsProposalResult =
     truthWrite: false;
     failure:
       | 'runtime-settings-proposal-payload-invalid'
+      | 'runtime-route-unbound'
       | 'runtime-settings-proposal-failed'
       | 'runtime-settings-proposal-invalid-output';
     message: string;
@@ -404,7 +406,7 @@ export async function proposeReviewedOwnerPersonaSettings(scope: StudioScope,
     const message = error instanceof Error ? error.message : 'runtime transport call failed.';
     return {
       ok: false, source: SETTINGS_AI_PROPOSAL_SOURCE, candidate: false, truthWrite: false,
-      failure: 'runtime-settings-proposal-failed',
+      failure: isStudioTextRouteUnboundError(error) ? 'runtime-route-unbound' : 'runtime-settings-proposal-failed',
       message: `Nimi App Access ai.scenario.execute failed: ${message}`,
       submitted: null,
     };

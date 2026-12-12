@@ -25,6 +25,19 @@ const fakeScenarioClientFactory = (() => ({})) as unknown as NonNullable<
 >;
 
 describe('Studio media candidate Nimi AI consumption', () => {
+  it('binds the final SDK Job submissions to image and voice, keeping the explicit audition preset', async () => {
+    const submit = vi.fn().mockRejectedValue(createNimiError({
+      message: 'App AIConfig is missing.', reasonCode: 'AI_CONFIG_NOT_FOUND', source: 'runtime',
+    }));
+    const runners = createStudioMediaCandidateRunners({
+      client: { ai: { scenarioJobs: { submit } } } as unknown as Pick<NimiLocalAppClient, 'ai'>,
+    });
+    await runners.image({ surfaceId: 'realm-persona-studio.test-image', capability: 'image.generate', prompt: 'A portrait.', aspectRatio: '1:1' });
+    await runners.voice({ surfaceId: 'realm-persona-studio.test-voice', capability: 'audio.synthesize', text: 'Welcome.', presetVoiceId: 'owner-choice' });
+    expect(submit.mock.calls.map(([, options]) => options.selection)).toEqual([{ slotId: 'image' }, { slotId: 'voice' }]);
+    expect(submit.mock.calls[1]?.[0]).toMatchObject({ type: 'speech-synthesize', voiceRef: { type: 'preset', id: 'owner-choice' } });
+  });
+
   it('submits image.generate through the typed Nimi runner and reads its owned artifact', async () => {
     const read = vi.fn(async () => ({
       bytes: Uint8Array.from([1, 2, 3]),

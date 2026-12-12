@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.post.r009
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -594,7 +595,7 @@ export function PersonaPostEditor({
         </div>
 
         {polishing ? <p role="status">{t('posts.workspace.aiPolishing')}</p> : null}
-        {polishFailure ? <InlineAlert tone="danger">{t(polishFailure)}</InlineAlert> : null}
+        {polishFailure ? <InlineAlert tone="danger" action={polishFailure === 'posts.workspace.aiPolishRouteUnbound' && <StudioModelRecovery slotId="main" />}>{t(polishFailure)}</InlineAlert> : null}
         {polishProposal ? (
           <section className="ras-post-ai-proposal" aria-label={t('posts.workspace.aiProposalTitle')}>
             <div>

@@ -112,18 +112,20 @@ export function useDescriptionReroll({
   isGeneratingSeed: boolean;
   updateDraft: (patch: { originalDescription: string }) => void;
   flushDraft: () => Promise<boolean>;
-}): { isGeneratingDescription: boolean; runDescriptionReroll: () => Promise<void> } {
+}): { descriptionNeedsModel: boolean; isGeneratingDescription: boolean; runDescriptionReroll: () => Promise<void> } {
   const appScope = useStudioScope();
+  const [descriptionNeedsModel, setDescriptionNeedsModel] = useState(false);
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
   const scope = useRef({ key: draftKey, mounted: true });
   // Returning to the same key starts a new editing scope; old requests stay stale.
   if (scope.current.key !== draftKey) scope.current = { key: draftKey, mounted: true };
   useEffect(() => { scope.current.mounted = true; return () => { scope.current.mounted = false; }; }, []);
-  useEffect(() => { setIsGeneratingDescription(false); }, [draftKey]);
+  useEffect(() => { setIsGeneratingDescription(false); setDescriptionNeedsModel(false); }, [draftKey]);
 
   async function runDescriptionReroll() {
     if (isGeneratingDescription || isGeneratingSeed) return;
     const requestScope = scope.current;
+    setDescriptionNeedsModel(false);
     setIsGeneratingDescription(true);
     try {
       if (!await flushDraft() || appScope.signal.aborted || !scope.current.mounted || scope.current !== requestScope) return;
@@ -142,7 +144,7 @@ export function useDescriptionReroll({
       } else {
         logCreateFlowFailure('create-flow.description-reroll', result.cause);
         if (result.cause.kind === 'runtime-route-unbound') {
-          nimiToast.info(translateCreateFlowFailure(result.cause, t));
+          setDescriptionNeedsModel(true);
         } else {
           nimiToast.danger(t('create.descriptionGenerationFailed', { message: translateCreateFlowFailure(result.cause, t) }));
         }
@@ -152,5 +154,5 @@ export function useDescriptionReroll({
     }
   }
 
-  return { isGeneratingDescription, runDescriptionReroll };
+  return { descriptionNeedsModel, isGeneratingDescription, runDescriptionReroll };
 }

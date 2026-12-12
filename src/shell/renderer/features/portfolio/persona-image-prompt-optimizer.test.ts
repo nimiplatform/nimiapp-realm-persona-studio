@@ -87,6 +87,13 @@ describe('persona image prompt optimization through the injected text candidate 
     });
   });
 
+  it('identifies a missing text binding while rewriting the image description', async () => {
+    const result = await optimizePersonaImagePrompt(studioTestScope, BASE_INPUT, async () => {
+      throw Object.assign(new Error('missing'), { reasonCode: 'ai-config-not-found' });
+    });
+    expect(result).toMatchObject({ ok: false, cause: { kind: 'runtime-route-unbound' } });
+  });
+
   it('maps runner failures without inventing a prompt', async () => {
     const runner: StudioTextCandidateRunner = async () => {
       throw new Error('local app surface unavailable');

@@ -28,8 +28,8 @@ units:
     meaning: LocalAgent is Runtime-private terminology only, is not a Realm source object, and is never managed by this Studio.
   - id: definition.realm-persona-studio.core.standard-shell
     kind: definition
-    title: Desktop-supervised standard shell
-    meaning: Desktop uses the Desktop-supervised protected standard bridge. Web and Android use the shared Kit Nimi-account session and their admitted platform source and callback to the personal primary Runtime. Realm and Runtime retain identity, resource ownership and operation admission; Studio owns its product state and presentation.
+    title: Shared App Shell
+    meaning: Desktop uses the Home-managed Web carrier. Web and Android use the shared App Shell session and their admitted platform source and callback to the personal primary Runtime. Realm and Runtime retain identity, resource ownership and operation admission; Studio owns its product state and presentation.
   - id: definition.realm-persona-studio.core.non-current-surfaces
     kind: definition
     title: Non-current surfaces
@@ -182,7 +182,7 @@ units:
     kind: rule
     title: Shared App session and private view lifetime
     modality: must
-    statement: Web and Android entries use official Nimi login and Kit session composition with no separate Studio account, and their exact source and first PC Home confirmation remain independent prerequisites. Each connected product view owns its query cache and captures one SDK client and abort signal for Realm resources, AI, drafts, assets, preferences and queued writes. Connection or identity loss retires private data and late work before another scope mounts, with no workflow replay or background publication. Explicit user disconnect or sign-out respects the existing pending-write and unsaved-editor guard; externally invalid identity always closes the private view. Existing Realm hash-CAS, owner review and unavailable publication operations remain unchanged. Local draft files do not acquire automatic concurrent-edit merging.
+    statement: Web and Android entries use official Nimi login and App Shell with no separate Studio account, and their exact source and first PC Home confirmation remain independent prerequisites. Each connected product view owns its query cache and captures one SDK client and abort signal for Realm resources, AI, drafts, assets, preferences and queued writes. A connection change fences old work without replay or background publication. Web can retain drafts during temporary recovery within the same admitted view. Nimi Center alone controls account, sign-out and disconnection. Studio preserves draft saving, warns about pending or unsaved edits before leaving and guards app navigation and page closure. Platform-initiated voluntary exit needs a shared pre-exit check for pending edits. Revocation, identity loss or context replacement immediately retires the private view without waiting for a guard or write. Existing Realm hash-CAS, owner review and unavailable publication operations remain unchanged. Local draft files do not acquire automatic concurrent-edit merging.
     condition: Whenever a Desktop, Web or Android product view mounts, performs work, disconnects or changes its Nimi context.
     failure: Keep private content unmounted without the admitted connection, preserve unsaved work until explicit user discard where the context is still valid, and never write or display one scope through another.
     relations:

@@ -1,3 +1,4 @@
+import { useStudioPendingEdits } from './studio-navigation-guard.js';
 import { useStudioScope, type StudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
@@ -47,6 +48,7 @@ export function ShellLayout({ children }: { children: ReactNode }) {
   const scope = useStudioScope();
   const { t } = useStudioI18n();
   const location = useLocation();
+  const pendingEdits = useStudioPendingEdits();
   const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 640px)').matches);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -105,6 +107,9 @@ export function ShellLayout({ children }: { children: ReactNode }) {
           }}
           data-testid="shell-main-drag-region"
         >
+          {pendingEdits && <div className="px-6 pt-4 xl:px-8">
+            <InlineAlert tone="warning">{t('shell.navigation.saveBeforeExit')}</InlineAlert>
+          </div>}
           {sidebarPreferenceUnavailable ? (
             <div className="px-6 pt-4 xl:px-8">
               <InlineAlert tone="warning">{t('shell.sidebar.preferenceUnavailable')}</InlineAlert>

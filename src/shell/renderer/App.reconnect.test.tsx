@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NimiAppSession, NimiAppSessionSnapshot } from '@nimiplatform/app-shell';
@@ -16,7 +16,7 @@ vi.mock('./app-shell/routes.js', async () => {
         routeMountSpy();
         return () => routeUnmountSpy();
       }, []);
-      return <div data-testid="workspace-ready">Workspace ready</div>;
+      return <div data-testid="workspace-ready"><textarea aria-label="Draft" /></div>;
     },
   };
 });
@@ -88,6 +88,43 @@ describe('App reconnect recovery', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('retains Android drafts only for the verified identity, primary binding and source revision', async () => {
+    const identity = {
+      status: 'signed-in' as const, user: null, viewKey: 'alice', signal: new AbortController().signal,
+    };
+    function connected(viewKey: string, bindingId?: string, sourceRevision?: number): NimiAppSessionSnapshot {
+      const scope = {
+        client: { primary: { bindingId }, sourceRevision, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
+        signal: new AbortController().signal, viewKey,
+      } as unknown as StudioScope;
+      return { identity, runtime: { status: 'connected', scope }, busy: 'none', issue: null, pendingRevocation: false, webView: null };
+    }
+    const first = connected('connection-1', 'pc-a', 3);
+    const { session, setSnapshot } = createFakeSession(first);
+    const view = render(<StudioShellProvider session={session}><App /></StudioShellProvider>);
+    const input = () => view.findByRole('textbox', { name: 'Draft' }) as Promise<HTMLTextAreaElement>;
+    fireEvent.change(await input(), { target: { value: 'private draft' } });
+    act(() => setSnapshot({ ...first, runtime: { status: 'disconnected' } }));
+    act(() => setSnapshot(connected('connection-2', 'pc-a', 3)));
+    expect((await input()).value).toBe('private draft');
+    for (const next of [
+      connected('connection-3', 'pc-b', 3),
+      connected('connection-4', 'pc-b', 4),
+      connected('connection-5', 'pc-b'),
+      connected('connection-6', 'pc-b'),
+      connected('connection-7', 'pc-b', 4),
+      { ...connected('connection-8', 'pc-b', 4), identity: { ...identity, viewKey: 'bob' } },
+    ]) {
+      act(() => setSnapshot(next));
+      const field = await input();
+      expect(field.value).toBe('');
+      fireEvent.change(field, { target: { value: 'new private draft' } });
+    }
+    act(() => setSnapshot({ ...first, pendingRevocation: true }));
+    expect(view.queryByRole('textbox')).toBeNull();
+    view.unmount();
   });
 
   it('recovers initial theme read after scopeA aborts mid-load and scopeB reconnects without staying stuck on skeleton', async () => {

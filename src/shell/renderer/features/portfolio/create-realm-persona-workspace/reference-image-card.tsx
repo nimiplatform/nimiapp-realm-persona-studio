@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from '../studio-model-recovery.js';
 import {
   Button,
   EmptyState,
@@ -278,7 +279,7 @@ export function ReferenceImageCard({
             </>
           ) : null}
           {!localImportAvailable ? <InlineAlert tone="info">{t('create.reference.uploadUnavailable')}</InlineAlert> : null}
-          {referenceImageFailure ? <InlineAlert tone="danger">{referenceImageFailure}</InlineAlert> : null}
+          {referenceImageFailure ? <InlineAlert tone="danger" action={referenceImageFailure.slotId && <StudioModelRecovery slotId={referenceImageFailure.slotId} />}>{referenceImageFailure.message}</InlineAlert> : null}
           {referenceSourceFailure ? <InlineAlert tone="danger">{referenceSourceFailure}</InlineAlert> : null}
           {selectedReferenceCandidate && (!selectedReferenceCandidate.url || referenceCandidateLoadFailures.has(selectedReferenceCandidate.url))
             ? <InlineAlert tone="warning">{t('create.reference.sourceUrlUnavailable')}</InlineAlert> : null}
@@ -286,7 +287,7 @@ export function ReferenceImageCard({
         </div>
       </OverlayShell>
       {error ? <p className="ras-create-reference-card__error">{error}</p> : null}
-      {referenceImageFailure ? <div className="ras-create-reference-card__failure"><InlineAlert tone="danger">{referenceImageFailure}</InlineAlert></div> : null}
+      {referenceImageFailure ? <div className="ras-create-reference-card__failure"><InlineAlert tone="danger" action={referenceImageFailure.slotId && <StudioModelRecovery slotId={referenceImageFailure.slotId} />}>{referenceImageFailure.message}</InlineAlert></div> : null}
     </Surface>
   );
 }

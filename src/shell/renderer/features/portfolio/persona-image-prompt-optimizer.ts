@@ -1,5 +1,6 @@
 import { type StudioScope } from '@renderer/app-shell/studio-scope.js';
 import {
+  isStudioTextRouteUnboundError,
   requireCompleteStudioTextCandidate,
   runStudioTextCandidate,
   type StudioTextCandidatePrompt,
@@ -148,7 +149,10 @@ export async function optimizePersonaImagePrompt(scope: StudioScope,
       ok: false,
       source: PERSONA_IMAGE_PROMPT_OPTIMIZER_SOURCE,
       failure: 'persona-image-prompt-optimize-failed',
-      cause: createFlowFailureFromUnknown('image-prompt-optimize-failed', error),
+      cause: createFlowFailureFromUnknown(
+        isStudioTextRouteUnboundError(error) ? 'runtime-route-unbound' : 'image-prompt-optimize-failed',
+        error,
+      ),
       submitted: payload,
     };
   }

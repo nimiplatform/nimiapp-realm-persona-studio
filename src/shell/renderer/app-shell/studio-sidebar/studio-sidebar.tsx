@@ -1,9 +1,8 @@
-import { useStudioScope, useStudioShell } from '@renderer/app-shell/studio-scope.js';
+import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ChevronDown,
   Image,
   Languages,
   LayoutGrid,
@@ -11,17 +10,11 @@ import {
   PanelLeft,
   Plus,
   Sun,
-  UserRound,
 } from 'lucide-react';
 import {
-  AccountPanel,
   Avatar,
-  Button,
   EmptyState,
   IconButton,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
   ScrollArea,
   SidebarHeader,
   SidebarItem,
@@ -38,7 +31,6 @@ import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
 import { ownerPortfolioListQueryKey } from '../../features/persona-detail/use-persona-detail-query.js';
 import { getStudioWorldCores, studioWorldCardPresentation } from '../../data/studio-world-core.js';
 import { persistThemeScheme } from '../theme-scheme.js';
-import { useStudioLeaveRequest } from '../studio-navigation-guard.js';
 
 export const STUDIO_SIDEBAR_PREFERENCE_STORAGE_PATH = 'shell/sidebar.json';
 
@@ -213,123 +205,32 @@ function PersonaRosterItem({
   return collapsed ? <Tooltip content={label} placement="right">{item}</Tooltip> : item;
 }
 
-function AccountMenu({ collapsed }: { collapsed: boolean }) {
+function StudioPreferences({ collapsed }: { collapsed: boolean }) {
   const scope = useStudioScope();
   const { locale, setLocale, t } = useStudioI18n();
   const { scheme, setScheme } = useNimiTheme();
-  const { session, snapshot } = useStudioShell();
-  const { requestLeave, hasPendingEdits } = useStudioLeaveRequest();
-  const authUser = snapshot.identity.status === 'signed-in' ? snapshot.identity.user : null;
-  const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const [schemePersistFailed, setSchemePersistFailed] = useState(false);
-  const displayName = authUser?.displayName?.trim() || t('shell.account.ownerFallback');
-  const email = authUser?.handle?.trim() || t('shell.account.runtimeAccount');
-  const avatarUrl = authUser?.avatarUrl ?? null;
-  const initial = displayName.charAt(0).toUpperCase() || t('shell.account.ownerFallback').charAt(0).toUpperCase();
-  const accountUser = {
-    displayName,
-    email,
-    avatarSrc: avatarUrl,
-    fallback: <span className="text-sm font-semibold">{initial}</span>,
-  };
-  const navigateTo = (path: string) => {
-    setOpen(false);
-    navigate(path);
-  };
-  const switchLocale = () => {
-    setOpen(false);
-    void setLocale(locale === 'en' ? 'zh' : 'en');
-  };
+  const languageLabel = t(locale === 'en' ? 'locale.switchToChinese' : 'locale.switchToEnglish');
+  const schemeLabel = t(scheme === 'dark' ? 'shell.preferences.switchToLight' : 'shell.preferences.switchToDark');
   const switchScheme = () => {
     const next = scheme === 'dark' ? 'light' : 'dark';
     setScheme(next);
-    void persistThemeScheme(scope, next).then((persisted) => {
-      if (persisted) {
-        setSchemePersistFailed(false);
-        setOpen(false);
-        return;
-      }
-      setSchemePersistFailed(true);
-    });
+    void persistThemeScheme(scope, next).then((persisted) => setSchemePersistFailed(!persisted));
   };
-
-  const trigger = collapsed ? (
-    <Tooltip content={t('shell.account.openMenu')} placement="right">
-      <PopoverTrigger asChild>
-        <IconButton
-          icon={<Avatar alt={displayName} src={avatarUrl} size="sm" tone="accent" fallback={initial} />}
-          tone="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-haspopup="dialog"
-          aria-label={t('shell.account.openMenu')}
-          data-titlebar-interactive="true"
-        />
-      </PopoverTrigger>
-    </Tooltip>
-  ) : (
-    <PopoverTrigger asChild>
-      <Button
-        tone="ghost"
-        size="sm"
-        fullWidth
-        leadingIcon={<Avatar alt={displayName} src={avatarUrl} size="sm" tone="accent" fallback={initial} />}
-        trailingIcon={<ChevronDown size={15} strokeWidth={1.8} />}
-        aria-expanded={open}
-        aria-haspopup="dialog"
-        aria-label={t('shell.account.openMenu')}
-        data-titlebar-interactive="true"
-        className="justify-start"
-      >
-        {displayName}
-      </Button>
-    </PopoverTrigger>
-  );
-
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      {trigger}
-      <PopoverContent
-        side={collapsed ? 'right' : 'top'}
-        align="end"
-        sideOffset={10}
-        className="border-0 bg-transparent p-0 shadow-none"
-      >
-        <AccountPanel
-          user={accountUser}
-          ariaLabel={t('shell.account.menu')}
-          className="w-[min(320px,calc(100vw-24px))]"
-          statusMessage={schemePersistFailed ? t('shell.account.schemePersistFailed') : hasPendingEdits ? t('shell.account.saveBeforeExit') : undefined}
-          items={[
-            {
-              id: 'owner-portfolio',
-              label: t('shell.account.ownerPortfolio'),
-              icon: <UserRound size={16} strokeWidth={1.8} />,
-              onSelect: () => navigateTo('/portfolio'),
-            },
-          ]}
-          footerItems={[
-            ...(hasPendingEdits && session?.account.kind === 'app-session' ? [
-              { id: 'nimi-disconnect', label: t('shell.account.disconnect'), onSelect: () => { setOpen(false); requestLeave(() => session.disconnectRuntime()); } },
-              { id: 'nimi-sign-out', label: t('shell.account.signOut'), onSelect: () => { setOpen(false); requestLeave(() => { if (session.account.kind === 'app-session') void session.account.signOut(); }); } },
-            ] : []),
-            {
-              id: 'language',
-              label: t(locale === 'en' ? 'locale.switchToChinese' : 'locale.switchToEnglish'),
-              icon: <Languages size={16} strokeWidth={1.8} />,
-              onSelect: switchLocale,
-            },
-            {
-              id: 'color-scheme',
-              label: t(scheme === 'dark' ? 'shell.account.switchToLight' : 'shell.account.switchToDark'),
-              icon: scheme === 'dark' ? <Sun size={16} strokeWidth={1.8} /> : <Moon size={16} strokeWidth={1.8} />,
-              onSelect: switchScheme,
-            },
-          ]}
-        />
-      </PopoverContent>
-    </Popover>
+    <>
+      <div className={collapsed ? 'flex flex-col gap-1' : 'flex items-center gap-1'} data-titlebar-interactive="true">
+        <Tooltip content={languageLabel}>
+          <IconButton icon={<Languages size={17} />} tone="ghost" size="sm" aria-label={languageLabel}
+            onClick={() => void setLocale(locale === 'en' ? 'zh' : 'en')} />
+        </Tooltip>
+        <Tooltip content={schemeLabel}>
+          <IconButton icon={scheme === 'dark' ? <Sun size={17} /> : <Moon size={17} />} tone="ghost" size="sm"
+            aria-label={schemeLabel} onClick={switchScheme} />
+        </Tooltip>
+      </div>
+      {schemePersistFailed && <p role="alert" className="text-xs">{t('shell.preferences.schemePersistFailed')}</p>}
+    </>
   );
 }
 
@@ -480,7 +381,7 @@ export function StudioSidebar({
         </SidebarSection>
 
         <div className={`flex shrink-0 flex-col pt-1 ${collapsed ? 'items-center' : ''}`}>
-          <AccountMenu collapsed={collapsed} />
+          <StudioPreferences collapsed={collapsed} />
         </div>
       </div>
     </Surface>

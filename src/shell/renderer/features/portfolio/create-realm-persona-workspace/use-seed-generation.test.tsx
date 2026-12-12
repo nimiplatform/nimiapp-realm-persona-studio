@@ -1,5 +1,7 @@
 import { renderStudioHook as renderHook } from '../../../../../test/studio-scope.js';
-import { act, cleanup } from '@testing-library/react';
+import { ensureStudioI18nInitialized } from '../../../i18n/studio-i18n.js';
+import { DescribeStage } from './describe-stage.js';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { normalizeCreateRealmPersonaDraft } from '../create-persona-draft.js';
 import type { PersonaSeedGenerationResult } from '../persona-seed-generator.js';
@@ -69,4 +71,40 @@ it('waits for durable input and does not submit generation when saving fails', a
   expect(generation.seed).not.toHaveBeenCalled();
   expect(actions.prepareSeedRun).not.toHaveBeenCalled();
   expect(hook.result.current.isGeneratingSeed).toBe(false);
+});
+
+it('updates a failed description reroll when main changes, preserving input until an explicit retry', async () => {
+  await ensureStudioI18nInitialized().changeLanguage('en');
+  const shell = Object.assign(document.createElement('nimi-shell'), { openCenter: vi.fn() });
+  const retry = vi.fn();
+  document.body.append(shell);
+  try {
+    render(<DescribeStage originalDescription="A river pilot" normalizedDraft={normalizedDraft}
+      isGeneratingSeed={false} seedResult={null} descriptionNeedsModel isGeneratingDescription={false}
+      updateDraft={vi.fn()} onRunSeedGeneration={vi.fn()} onRunDescriptionReroll={retry} onSkipSeed={vi.fn()} />);
+    const choose = () => screen.queryByRole('button', { name: 'Choose text model' });
+    fireEvent.click(choose()!);
+    expect(shell.openCenter).toHaveBeenCalledWith({ section: 'models', slotId: 'main' });
+    const change = (slotId: string, posture: string) => act(() => {
+      shell.dispatchEvent(new CustomEvent('nimi:slot-change', {
+        detail: { slotId, slot: { slotId, source: posture === 'not-configured' ? 'unset' : 'local', posture } },
+      }));
+    });
+    change('image', 'local-configured');
+    expect(choose()).not.toBeNull();
+    change('main', 'local-configured');
+    expect(choose()).toBeNull();
+    expect(screen.getByText('Model updated. You can try again.')).toBeTruthy();
+    expect(screen.getByText('No model was available for this request. Your draft is unchanged.')).toBeTruthy();
+    change('main', 'not-configured');
+    fireEvent.click(choose()!);
+    expect(shell.openCenter).toHaveBeenCalledTimes(2);
+    change('main', 'local-configured');
+    expect(screen.getByDisplayValue('A river pilot')).toBeTruthy();
+    expect(retry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /retry|try again/i }));
+    expect(retry).toHaveBeenCalledOnce();
+  } finally {
+    shell.remove();
+  }
 });

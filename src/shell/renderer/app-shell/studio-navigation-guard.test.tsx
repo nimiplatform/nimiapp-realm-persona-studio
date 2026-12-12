@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ensureStudioI18nInitialized } from '../i18n/studio-i18n.js';
-import { StudioNavigationGuardProvider, useStudioNavigationGuard, useStudioLeaveRequest } from './studio-navigation-guard.js';
+import { StudioNavigationGuardProvider, useStudioNavigationGuard, useStudioPendingEdits } from './studio-navigation-guard.js';
 
 beforeEach(async () => { await ensureStudioI18nInitialized().changeLanguage('en'); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -37,23 +37,21 @@ it('keeps a dirty post protected beside a clean profile form, and confirms both 
   expect(warnings.mock.calls.flat().join(' ')).not.toContain('router only supports one blocker');
 });
 
-it('protects explicit account exit and completes it only after an in-flight autosave settles', async () => {
-  const exit = vi.fn();
+it('warns before closing during a pending save and clears the warning when the write settles', async () => {
   function Actions() {
-    const { requestLeave, hasPendingEdits } = useStudioLeaveRequest();
+    const hasPendingEdits = useStudioPendingEdits();
     const [saving, setSaving] = useState(true);
     useStudioNavigationGuard('profile', saving, saving);
-    return <>{hasPendingEdits && <button onClick={() => requestLeave(exit)}>End App session</button>}<button onClick={() => setSaving(false)}>Finish fixture save</button></>;
+    return <>{hasPendingEdits && <p>Save pending</p>}<button onClick={() => setSaving(false)}>Finish fixture save</button></>;
   }
   const router = createMemoryRouter([{ path: '/', element: <StudioNavigationGuardProvider><Actions /></StudioNavigationGuardProvider> }]);
   render(<RouterProvider router={router} />);
-  fireEvent.click(screen.getByRole('button', { name: 'End App session' }));
-  expect(exit).not.toHaveBeenCalled();
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('Save pending')).toBeTruthy();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
   fireEvent.click(screen.getByText('Finish fixture save'));
   await act(async () => {});
-  expect(exit).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('button', { name: 'End App session' })).toBeNull();
+  expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+  expect(screen.queryByText('Save pending')).toBeNull();
 });
 
 it('waits for a draft write before offering to discard changes that did not save', async () => {

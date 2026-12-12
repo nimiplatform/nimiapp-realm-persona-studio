@@ -1,3 +1,4 @@
+import { StudioModelRecovery } from './studio-model-recovery.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Button, FieldShell, InlineAlert, SelectField } from '@nimiplatform/kit/ui';
@@ -57,7 +58,10 @@ export function StudioVoiceSelector({ catalogue, value, onChange, disabled = fal
     />
     </FieldShell>
     {!catalogue.loading && (catalogue.unavailable || catalogue.voices.length === 0) ? <InlineAlert tone="warning"
-      action={<Button tone="secondary" size="sm" onClick={catalogue.refresh}>{t('common.retry')}</Button>}>
+      action={<div className="flex flex-wrap gap-2">
+        <StudioModelRecovery slotId="voice" />
+        <Button tone="secondary" size="sm" onClick={catalogue.refresh}>{t('common.retry')}</Button>
+      </div>}>
       {t('voiceConfig.preset.unavailable')}
     </InlineAlert> : null}
   </div>;

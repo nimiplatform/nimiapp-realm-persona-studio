@@ -28,7 +28,20 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
     assert.doesNotMatch(platform, /createRuntimeAccountMediatedRealmTransport|createRealmFetchTransport/);
   });
 
-  it('registers, mounts, and wires <nimi-shell> via @nimiplatform/app-shell/mobile without deadlocking', () => {
+  it('registers, mounts, and wires <nimi-shell> via @nimiplatform/app-shell/mobile without deadlocking', ({ onTestFinished }) => {
+    // jsdom exposes the dialog element but omits native modal methods.
+    const dialogProto = HTMLDialogElement.prototype;
+    const missing = (['showModal', 'close'] as const).filter(name => !(name in dialogProto));
+    onTestFinished(() => {
+      document.body.replaceChildren();
+      for (const name of missing) Reflect.deleteProperty(dialogProto, name);
+    });
+    for (const name of missing) {
+      Object.defineProperty(dialogProto, name, {
+        configurable: true,
+        value(this: HTMLDialogElement) { this.open = name === 'showModal'; },
+      });
+    }
     document.body.innerHTML = '<div id="root"></div>';
     let currentSnapshot: NimiAppSessionSnapshot = {
       identity: { status: 'signed-out' },
@@ -74,7 +87,12 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
       },
       runtime: {
         status: 'connected',
-        scope: { client: {} as never, signal: controller.signal, viewKey: 'view-1' },
+        scope: {
+          client: {} as never,
+          features: { modelSettings: true, localAgents: false, agentManagement: false },
+          signal: controller.signal,
+          viewKey: 'view-1',
+        },
       },
       busy: 'none',
       issue: null,
@@ -90,10 +108,10 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
     expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
     trigger()!.click();
     expect(trigger()?.getAttribute('aria-expanded')).toBe('true');
-    trigger()!.click();
+    const center = shell!.shadowRoot!.querySelector('dialog')!;
+    expect(center.open).toBe(true);
+    center.dispatchEvent(new Event('cancel', { cancelable: true }));
+    expect(center.open).toBe(false);
     expect(trigger()?.getAttribute('aria-expanded')).toBe('false');
-
-    shell!.remove();
-    document.body.innerHTML = '';
   });
 });

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseAppManifestV2, projectShellBootstrapFromManifest } from '@nimiplatform/app-tools/vite';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { build } from 'vite';
@@ -15,6 +17,15 @@ for (const platform of ['web', 'mobile']) {
       build: { write: false, minify: false },
     });
     const bundles = Array.isArray(result) ? result : [result];
+    if (platform === 'mobile') {
+      const html = bundles.flatMap(bundle => bundle.output).find(item => item.fileName === 'index.html').source;
+      const scripts = [...String(html).matchAll(/<script [^>]*id="nimi-shell-bootstrap"[^>]*>(.*?)<\/script>/gs)];
+      assert.equal(scripts.length, 1);
+      const bootstrap = JSON.parse(scripts[0][1]);
+      const manifest = parseAppManifestV2(readFileSync(path.join(root, 'nimi.app.yaml'), 'utf8'));
+      assert.equal(bootstrap.carrier, 'mobile');
+      assert.deepEqual(bootstrap.aiSlots, projectShellBootstrapFromManifest(manifest).aiSlots);
+    }
     const modules = bundles.flatMap(bundle => bundle.output)
       .filter(item => item.type === 'chunk')
       .flatMap(chunk => Object.keys(chunk.modules))
