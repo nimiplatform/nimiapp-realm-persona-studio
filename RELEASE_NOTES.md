@@ -1,3 +1,8 @@
+## 0.1.9
+
+- Choose text, image and voice models in Nimi Center without leaving the character draft.
+- Refresh the available voices in the editor. Studio waits for pending saves before asking whether to discard changes.
+
 ## 0.1.7 · Bilingual Storefront, Native Desktop Candidate & Published 0.24 RC Carrier
 
 Adopts published npm `@nimiplatform/sdk` `0.24.0-rc.10`, `@nimiplatform/kit` `0.24.0-rc.16`, `@nimiplatform/app-tools` `0.16.0-rc.12`, and `@nimiplatform/nimi-coding` `0.7.0` with frozen public lockfiles.
