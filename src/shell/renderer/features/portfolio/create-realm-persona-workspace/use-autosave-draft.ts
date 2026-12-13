@@ -22,6 +22,7 @@ type UseAutosaveDraftParams = {
   edited: boolean;
   draftLoadState: DraftLoadState;
   draftHistoryLabel: string;
+  defaultWorldId: string | undefined;
   selectedWorldName: string | undefined;
   normalizedDraft: NormalizedCreateRealmPersonaDraft;
   t: StudioTranslator;
@@ -40,6 +41,7 @@ export function useAutosaveDraft({
   edited,
   draftLoadState,
   draftHistoryLabel,
+  defaultWorldId,
   selectedWorldName,
   normalizedDraft,
   t,
@@ -94,7 +96,9 @@ export function useAutosaveDraft({
       }
       // Manual entry pre-fills the world, visibility and a portrait prompt.
       const hasContent = Object.entries(normalizedDraft).some(([field, value]) => {
-        if (!value.length || field === 'selectedWorldId' || field === 'visibility') return false;
+        if (!value.length) return false;
+        if (field === 'selectedWorldId') return value !== defaultWorldId;
+        if (field === 'visibility') return value !== 'private';
         return field !== 'referenceImagePrompt' || value !== initialReferenceImagePromptFromDraft(normalizedDraft);
       });
       const historyResult = hasContent
@@ -128,6 +132,7 @@ export function useAutosaveDraft({
   }, [
     draft,
     draftHistoryLabel,
+    defaultWorldId,
     draftKey,
     draftLoadState,
     edited,

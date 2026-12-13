@@ -153,16 +153,15 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
   const worlds = worldsQuery.data || [];
   const selectableWorldIds = useMemo(() => worlds.filter((world) => Boolean(world.name)).map((world) => world.id), [worlds]);
   const selectedWorld = worlds.find((world) => world.id === draft.selectedWorldId && Boolean(world.name)) || null;
+  const oasisDefaultWorld = selectOasisDefaultWorld(worlds);
   // OASIS is the local default world: once the source-backed world list is
   // available and the hydrated draft has no explicit selection, pre-select it.
   // This is a system-derived default, not an owner edit — it must not flip the
   // dirty guard or trigger autosave on a pristine draft.
   useEffect(() => {
-    if (draftLoadState !== 'ready' || draft.selectedWorldId || worlds.length === 0) return;
-    const oasisDefaultWorld = selectOasisDefaultWorld(worlds);
-    if (!oasisDefaultWorld) return;
+    if (draftLoadState !== 'ready' || draft.selectedWorldId || !oasisDefaultWorld) return;
     actions.applyDefaultWorld(oasisDefaultWorld.id);
-  }, [actions, draft.selectedWorldId, draftLoadState, worlds]);
+  }, [actions, draft.selectedWorldId, draftLoadState, oasisDefaultWorld]);
   const normalizedDraft = useMemo(() => normalizeCreateRealmPersonaDraft(draft), [draft]);
   const draftHistoryLabel = useMemo(() => {
     const label = (normalizedDraft.displayName || normalizedDraft.originalDescription)
@@ -188,6 +187,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     edited,
     draftLoadState,
     draftHistoryLabel,
+    defaultWorldId: oasisDefaultWorld?.id,
     selectedWorldName: selectedWorld?.name ?? undefined,
     normalizedDraft,
     t,

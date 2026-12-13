@@ -19,7 +19,7 @@ const setAutosave = vi.fn();
 const draft: CreateRealmPersonaDraftInput = { ...createEmptyDraft(), displayName: 'Mira', greeting: 'One more chapter?' };
 const params = {
   draftKey: '01M28SAN1W5EMEPCECY1K2T1NQ', draft, edited: true, draftLoadState: 'ready' as const,
-  draftHistoryLabel: 'Mira', selectedWorldName: undefined, normalizedDraft: normalizeCreateRealmPersonaDraft(draft), t, setAutosave,
+  draftHistoryLabel: 'Mira', defaultWorldId: 'world-oasis', selectedWorldName: undefined, normalizedDraft: normalizeCreateRealmPersonaDraft(draft), t, setAutosave,
 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -68,8 +68,13 @@ it('removes the stale history label when the last authored field is cleared', as
   expect(storage.notify).toHaveBeenCalledTimes(2);
 });
 
-it('keeps an unnamed draft discoverable when a greeting remains', async () => {
-  const unnamed = { ...createEmptyDraft(), greeting: 'Welcome to the bookshop.' };
+it.each([
+  { greeting: 'Welcome to the bookshop.' },
+  { selectedWorldId: 'another-world' },
+  { visibility: 'unlisted' as const },
+  { referenceImagePrompt: 'A portrait in charcoal' },
+])('keeps an unnamed draft discoverable with %o', async (edit) => {
+  const unnamed = { ...createEmptyDraft(), ...edit };
   const hook = renderHook(() => useAutosaveDraft({
     ...params, draft: unnamed, normalizedDraft: normalizeCreateRealmPersonaDraft(unnamed), draftHistoryLabel: '',
   }));
