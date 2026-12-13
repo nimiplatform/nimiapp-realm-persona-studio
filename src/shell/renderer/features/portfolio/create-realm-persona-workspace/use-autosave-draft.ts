@@ -10,7 +10,8 @@ import {
   persistCreationDraft,
   type CreationDraftPersistResult,
 } from '../creation-draft-store.js';
-import { upsertCreationDraftHistoryEntry } from '../creation-draft-history.js';
+import { removeCreationDraftHistoryEntry, upsertCreationDraftHistoryEntry } from '../creation-draft-history.js';
+import { initialReferenceImagePromptFromDraft } from '../persona-reference-image.js';
 import { logCreateFlowFailure, translateCreateFlowFailure } from './create-flow-copy.js';
 import type { AutosaveState, DraftLoadState, StudioTranslator } from './types.js';
 
@@ -91,25 +92,30 @@ export function useAutosaveDraft({
         }
         return false;
       }
-      if (draftHistoryLabel) {
-        const historyResult = await upsertCreationDraftHistoryEntry(scope, {
+      // Manual entry pre-fills the world, visibility and a portrait prompt.
+      const hasContent = Object.entries(normalizedDraft).some(([field, value]) => {
+        if (!value.length || field === 'selectedWorldId' || field === 'visibility') return false;
+        return field !== 'referenceImagePrompt' || value !== initialReferenceImagePromptFromDraft(normalizedDraft);
+      });
+      const historyResult = hasContent
+        ? await upsertCreationDraftHistoryEntry(scope, {
           draftKey,
-          displayName: draftHistoryLabel,
+          displayName: draftHistoryLabel || t('portfolio.localDrafts.untitled'),
           ...(selectedWorldName ? { worldName: selectedWorldName } : {}),
           ...(normalizedDraft.personaArchetype
             ? { archetype: normalizedDraft.personaArchetype }
             : {}),
           updatedAt: result.record.updatedAt,
-        });
-        if (!historyResult.ok) {
-          if (mounted.current && autosaveSequence.current === sequence) {
-            logCreateFlowFailure('create-flow.autosave', historyResult.failure);
-            setAutosave('failed', translateCreateFlowFailure(historyResult.failure, t));
-          }
-          return false;
+        })
+        : await removeCreationDraftHistoryEntry(scope, draftKey);
+      if (!historyResult.ok) {
+        if (mounted.current && autosaveSequence.current === sequence) {
+          logCreateFlowFailure('create-flow.autosave', historyResult.failure);
+          setAutosave('failed', translateCreateFlowFailure(historyResult.failure, t));
         }
-        dispatchCreationDraftHistoryUpdated();
+        return false;
       }
+      dispatchCreationDraftHistoryUpdated();
       if (mounted.current && autosaveSequence.current === sequence) {
         setAutosave('saved', null);
       }

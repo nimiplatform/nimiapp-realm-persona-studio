@@ -6,13 +6,8 @@
 @import "tailwindcss";
 @import "./features/persona-workshop/workshop.css";
 
-/* Tailwind 4 won't auto-scan node_modules; without this, kit's JS class
- * strings like `flex flex-col gap-1.5` never get compiled into utility CSS
- * and every kit component (FieldShell, Button, Surface, etc.) loses its
- * intended layout. We explicitly include both the pnpm symlink path and the
- * resolved .pnpm/ path to be robust against fast-glob symlink behavior. */
+/* Generate utilities used by Kit without scanning the entire pnpm store. */
 @source "../../../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}";
-@source "../../../node_modules/.pnpm";
 
 /* ─────────────────────────────────────────────────────────────
  * Realm Persona Studio — hand-authored shell + layout CSS

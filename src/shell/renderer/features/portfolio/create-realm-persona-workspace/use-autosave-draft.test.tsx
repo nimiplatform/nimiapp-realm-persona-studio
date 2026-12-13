@@ -1,21 +1,22 @@
 import { renderStudioHook as renderHook, studioTestScope } from '../../../../../test/studio-scope.js';
 import { act, cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { normalizeCreateRealmPersonaDraft } from '../create-persona-draft.js';
+import { normalizeCreateRealmPersonaDraft, type CreateRealmPersonaDraftInput } from '../create-persona-draft.js';
+import { initialReferenceImagePromptFromDraft } from '../persona-reference-image.js';
 import { createEmptyDraft } from './draft-utils.js';
 import { useAutosaveDraft } from './use-autosave-draft.js';
 import type { StudioTranslator } from './types.js';
 
-const storage = vi.hoisted(() => ({ persist: vi.fn(), history: vi.fn(), notify: vi.fn() }));
+const storage = vi.hoisted(() => ({ persist: vi.fn(), history: vi.fn(), remove: vi.fn(), notify: vi.fn() }));
 vi.mock('../creation-draft-store.js', () => ({
   CREATION_DRAFT_AUTOSAVE_DEBOUNCE_MS: 800,
   persistCreationDraft: storage.persist,
   dispatchCreationDraftHistoryUpdated: storage.notify,
 }));
-vi.mock('../creation-draft-history.js', () => ({ upsertCreationDraftHistoryEntry: storage.history }));
+vi.mock('../creation-draft-history.js', () => ({ upsertCreationDraftHistoryEntry: storage.history, removeCreationDraftHistoryEntry: storage.remove }));
 const t: StudioTranslator = (key) => key;
 const setAutosave = vi.fn();
-const draft = { ...createEmptyDraft(), displayName: 'Mira', greeting: 'One more chapter?' };
+const draft: CreateRealmPersonaDraftInput = { ...createEmptyDraft(), displayName: 'Mira', greeting: 'One more chapter?' };
 const params = {
   draftKey: '01M28SAN1W5EMEPCECY1K2T1NQ', draft, edited: true, draftLoadState: 'ready' as const,
   draftHistoryLabel: 'Mira', selectedWorldName: undefined, normalizedDraft: normalizeCreateRealmPersonaDraft(draft), t, setAutosave,
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   storage.persist.mockImplementation(async (_scope, _key, value) => ({ ok: true, record: { ...value, updatedAt: '2026-09-12T00:00:00.000Z' } }));
   storage.history.mockResolvedValue({ ok: true });
+  storage.remove.mockResolvedValue({ ok: true });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
@@ -52,4 +54,28 @@ it('reports a failed write so dependent AI cannot start with unsaved input', asy
   await act(async () => { expect(await hook.result.current()).toBe(false); });
   expect(storage.history).not.toHaveBeenCalled();
   expect(setAutosave).toHaveBeenLastCalledWith('failed', expect.any(String));
+});
+
+it('removes the stale history label when the last authored field is cleared', async () => {
+  const hook = renderHook((input) => useAutosaveDraft(input), { initialProps: params });
+  await act(async () => { await hook.result.current(); });
+  const base = createEmptyDraft();
+  const empty = { ...base, selectedWorldId: 'world-oasis', referenceImagePrompt: initialReferenceImagePromptFromDraft(base) };
+  hook.rerender({ ...params, draft: empty, normalizedDraft: normalizeCreateRealmPersonaDraft(empty), draftHistoryLabel: '' });
+  await act(async () => { expect(await hook.result.current()).toBe(true); });
+  expect(storage.remove).toHaveBeenCalledWith(studioTestScope, params.draftKey);
+  expect(storage.history).toHaveBeenCalledTimes(1);
+  expect(storage.notify).toHaveBeenCalledTimes(2);
+});
+
+it('keeps an unnamed draft discoverable when a greeting remains', async () => {
+  const unnamed = { ...createEmptyDraft(), greeting: 'Welcome to the bookshop.' };
+  const hook = renderHook(() => useAutosaveDraft({
+    ...params, draft: unnamed, normalizedDraft: normalizeCreateRealmPersonaDraft(unnamed), draftHistoryLabel: '',
+  }));
+  await act(async () => { expect(await hook.result.current()).toBe(true); });
+  expect(storage.history).toHaveBeenCalledWith(studioTestScope, expect.objectContaining({
+    draftKey: params.draftKey, displayName: 'portfolio.localDrafts.untitled',
+  }));
+  expect(storage.remove).not.toHaveBeenCalled();
 });
