@@ -1,5 +1,6 @@
 ## 0.1.9
 
+- You can leave a character unnamed and return to the same world, visibility and portrait choices when you reopen the draft.
 - Choose text, image and voice models in Nimi Center without leaving the character draft.
 - Refresh the available voices in the editor. Studio waits for pending saves before asking whether to discard changes.
 
