@@ -54,6 +54,7 @@ metadata:
     schema_version: 2
     default_locale: en
     primary_genre: creative-studio
+    tag_ids: [creativity]
     brand:
       accent_color: "#186EB8"
       surface_tone: dark
