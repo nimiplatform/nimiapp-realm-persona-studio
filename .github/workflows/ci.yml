@@ -50,10 +50,7 @@ jobs:
       - name: i18n hardcoded text audit
         run: pnpm i18n:audit
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
+      - name: Typecheck and lint
         run: pnpm lint
 
       - name: Test

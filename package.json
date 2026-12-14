@@ -32,7 +32,7 @@
     "test:watch": "vitest",
     "validate": "nimi-app check",
     "pack": "nimi-app pack",
-    "check": "pnpm run validate && pnpm run check:spec-consistency && pnpm run i18n:check && pnpm run i18n:audit && pnpm run typecheck && pnpm run lint && pnpm run test",
+    "check": "pnpm run validate && pnpm run check:spec-consistency && pnpm run i18n:check && pnpm run i18n:audit && pnpm run lint && pnpm run test",
     "nimicoding": "pnpm exec nimicoding",
     "nimicoding:doctor": "pnpm exec nimicoding doctor",
     "sync": "nimi-app sync",
