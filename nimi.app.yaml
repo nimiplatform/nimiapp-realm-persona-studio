@@ -11,6 +11,9 @@ locales:
   en:
     display_name: Realm Persona Studio
     summary: Create and manage your own Realm Personas—shape character lore, visual candidates, voice auditions, and local drafts before syncing profiles to Realm.
+  zh:
+    display_name: 角色工坊
+    summary: 创建和管理自己的 Realm Persona，维护角色资料与创作草稿。
   zh-CN:
     display_name: 角色工坊
     summary: 创建和管理自己的 Realm Persona，维护角色资料与创作草稿。
@@ -46,7 +49,109 @@ local_development:
   mobile:
     command: pnpm run dev:android
 metadata:
-  icon: src/shell/renderer/assets/brand/studio-logo.png
+  icon: assets/storefront/icon.png
+  storefront:
+    schema_version: 2
+    default_locale: en
+    primary_genre: creative-studio
+    brand:
+      accent_color: "#186EB8"
+      surface_tone: dark
+    locales:
+      en:
+        tagline: Give a character a greeting, a voice and a story to tell.
+        highlights:
+          - id: settings
+            title: Make a first impression
+            description: Describe what you would change about a greeting. Review the suggested edits on the profile card before saving to Realm.
+            showcase_id: settings
+          - id: identity
+            title: Try a line aloud
+            description: Choose an avatar and a voice. Type a line and play a voice demo to hear how the words fit the character.
+            showcase_id: identity
+          - id: posts
+            title: Write in character
+            description: Save a post as a private local draft. You can come back to revise it without publishing anything.
+            showcase_id: posts
+      zh: &storefront-zh
+        tagline: 从第一句问候到一篇日记，让角色慢慢有自己的口吻。
+        highlights:
+          - id: settings
+            title: 推敲第一次见面
+            description: 写下希望开场白怎么变，在角色名片上预览建议，再决定要不要保存到 Realm。
+            showcase_id: settings
+          - id: identity
+            title: 听听角色怎么说
+            description: 挑选头像和音色，写一句角色常说的话，生成试听，听听语气是否合适。
+            showcase_id: identity
+          - id: posts
+            title: 以角色的口吻写手记
+            description: 从角色的视角写下一件小事。先存为本地草稿，随时回来修改，保存草稿不会公开发布。
+            showcase_id: posts
+      zh-CN: *storefront-zh
+    media:
+      capsule_wide:
+        default: assets/storefront/capsule-wide.webp
+        alt:
+          en: An amber face looks forward beside a blue profile turned toward the light.
+          zh: 琥珀色正面肖像直视前方，身后叠着一张仰望光线的蓝色侧脸。
+      hero_banner:
+        default: assets/storefront/hero-banner.webp
+        alt:
+          en: Small crystals trace a path toward a crescent moon above violet hills.
+          zh: 紫色山丘上方，几片水晶在星空中连成一条通向弯月的弧线。
+        focal_point:
+          x: 0.76
+          y: 0.24
+      showcase:
+        - id: settings
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: A warmer welcome
+            zh: 保留幽默，多一点亲切
+          caption:
+            en: Mina’s creator wants a warmer greeting that keeps her dry humor. The draft preview shows how a visitor would meet her.
+            zh: 想让小米的问候更亲切，又不失她的幽默感。把想法写给创作搭档，再从右侧预览读读她的自我介绍。
+          alt:
+            en: Mina’s settings show an editing request beside a profile preview with her portrait, bio and opening line.
+            zh: 小米的角色设定页左侧是修改要求，右侧名片预览展示头像、简介和开场白。
+          default: assets/storefront/settings-en.webp
+          locales:
+            zh: assets/storefront/settings-zh.webp
+        - id: identity
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: A voice for Mina
+            zh: 为小米挑一种声音
+          caption:
+            en: A line about mist over the lake is ready to audition. Change the voice and try the same words again.
+            zh: 一句关于湖上薄雾的问候已写好。换一种音色，用同一句台词再试听一次。
+          alt:
+            en: Mina’s Identity tab shows an avatar, a selected voice and a line of dialogue ready for a voice demo.
+            zh: 「形象与声音」中展示小米的头像、已选音色，以及准备生成试听的问候语。
+          default: assets/storefront/identity-en.webp
+          locales:
+            zh: assets/storefront/identity-zh.webp
+        - id: posts
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title:
+            en: A note from the lake
+            zh: 湖边散步的随笔
+          caption:
+            en: Mina’s morning walk becomes a private post draft. Reopen it from the local list and keep writing.
+            zh: 把小米晨间散步看到的水鸟写成一篇手记，从本地帖子列表重新打开，就能接着写。
+          alt:
+            en: A post about waterbirds is open in the draft editor above Mina’s list of private local posts.
+            zh: 上方编辑器打开一篇写水鸟的手记，下方显示小米的本地私密帖子列表。
+          default: assets/storefront/posts-en.webp
+          locales:
+            zh: assets/storefront/posts-zh.webp
   release_notes: RELEASE_NOTES.md
   author: Nimi Team
   homepage_url: https://github.com/nimiplatform/nimiapp-realm-persona-studio
