@@ -376,4 +376,131 @@ describe('Studio media candidate Nimi AI consumption', () => {
       expect.objectContaining({ type: 'speech-synthesize', text: 'Welcome back to the harbor.', voiceRef: { type: 'preset', id: 'preset-harbor' } }),
     ]);
   });
+
+  it('adapts requested aspectRatio against capabilityProfile for local Stable Diffusion and cloud image slots', async () => {
+    const read = vi.fn(async () => ({
+      bytes: Uint8Array.from([1, 2, 3]),
+      mimeType: 'image/png',
+      sizeBytes: 3,
+    }));
+    const imageGenerate = vi.fn(async (_input: Record<string, unknown>) => ({
+      ok: true as const,
+      capabilityId: 'image.generate' as const,
+      message: 'completed',
+      output: {
+        kind: 'image-artifacts' as const,
+        jobId: 'job-image-cap',
+        jobStatus: 'COMPLETED',
+        artifactCount: 1,
+        artifacts: [{
+          artifactId: 'artifact-cap',
+          mimeType: 'image/png',
+          previewSource: 'metadata-only' as const,
+        }],
+      },
+      trace: { traceId: 'trace-cap' },
+    }));
+
+    // 1. Local SD profile: empty supportedAspectRatios, pixel supportedSizes -> maps 3:4 to 896x1152 and omits aspectRatio
+    const localClient = {
+      ...fakeClient(read),
+      aiConfig: {
+        get: vi.fn(async () => ({
+          effectiveSelections: [{
+            capabilityContract: 'image.generate',
+            resource: { oneofKind: 'local', local: {} },
+            capabilityProfile: {
+              detail: {
+                oneofKind: 'image',
+                image: {
+                  supportedAspectRatios: [],
+                  supportedSizes: ['512x512', '1024x1024', '896x1152', '1344x768'],
+                },
+              },
+            },
+          }],
+        })),
+      },
+    } as unknown as StudioMediaCandidateRunnerDependencies['client'];
+
+    await createStudioMediaCandidateRunners({
+      client: localClient,
+      createScenarioJobClient: fakeScenarioClientFactory,
+      imageGenerate,
+    }).image({
+      surfaceId: 'realm-persona-studio.test-image',
+      capability: 'image.generate',
+      prompt: 'Local portrait.',
+      aspectRatio: '3:4',
+    });
+
+    expect(imageGenerate).toHaveBeenLastCalledWith(expect.objectContaining({ size: '896x1152' }));
+    expect(imageGenerate.mock.calls.at(-1)?.[0]).not.toHaveProperty('aspectRatio');
+
+    // 2. Local SD profile with empty sizes and empty aspectRatios -> omits both
+    const localMinimalClient = {
+      ...fakeClient(read),
+      aiConfig: {
+        get: vi.fn(async () => ({
+          effectiveSelections: [{
+            capabilityContract: 'image.generate',
+            resource: { oneofKind: 'local', local: {} },
+            capabilityProfile: {
+              detail: {
+                oneofKind: 'image',
+                image: { supportedAspectRatios: [], supportedSizes: [] },
+              },
+            },
+          }],
+        })),
+      },
+    } as unknown as StudioMediaCandidateRunnerDependencies['client'];
+
+    await createStudioMediaCandidateRunners({
+      client: localMinimalClient,
+      createScenarioJobClient: fakeScenarioClientFactory,
+      imageGenerate,
+    }).image({
+      surfaceId: 'realm-persona-studio.test-image',
+      capability: 'image.generate',
+      prompt: 'Local default.',
+      aspectRatio: '1:1',
+    });
+
+    expect(imageGenerate.mock.calls.at(-1)?.[0]).not.toHaveProperty('aspectRatio');
+    expect(imageGenerate.mock.calls.at(-1)?.[0]).not.toHaveProperty('size');
+
+    // 3. Cloud profile supporting aspectRatio -> keeps requested aspectRatio
+    const cloudClient = {
+      ...fakeClient(read),
+      aiConfig: {
+        get: vi.fn(async () => ({
+          effectiveSelections: [{
+            capabilityContract: 'image.generate',
+            resource: { oneofKind: 'cloud', cloud: { target: {} } },
+            capabilityProfile: {
+              detail: {
+                oneofKind: 'image',
+                image: { supportedAspectRatios: ['1:1', '3:4', '16:9'], supportedSizes: ['1K', '2K'] },
+              },
+            },
+          }],
+        })),
+      },
+    } as unknown as StudioMediaCandidateRunnerDependencies['client'];
+
+    await createStudioMediaCandidateRunners({
+      client: cloudClient,
+      createScenarioJobClient: fakeScenarioClientFactory,
+      imageGenerate,
+    }).image({
+      surfaceId: 'realm-persona-studio.test-image',
+      capability: 'image.generate',
+      prompt: 'Cloud portrait.',
+      aspectRatio: '3:4',
+    });
+
+    expect(imageGenerate).toHaveBeenLastCalledWith(expect.objectContaining({ aspectRatio: '3:4' }));
+    expect(imageGenerate.mock.calls.at(-1)?.[0]).not.toHaveProperty('size');
+  });
 });

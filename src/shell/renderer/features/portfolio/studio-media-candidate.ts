@@ -56,10 +56,99 @@ export type StudioVoiceCandidateRunner = (
   input: StudioVoiceCandidatePreview,
 ) => Promise<StudioMediaCandidateExecutionResult>;
 
-type StudioAIConsumptionClient = Pick<NimiAppRuntimeClient, 'ai'>;
+type StudioAIConsumptionClient = Pick<NimiAppRuntimeClient, 'ai'> & Partial<Pick<NimiAppRuntimeClient, 'aiConfig'>>;
 type ScenarioJobClientFactory = typeof createNimiLocalAppRuntimeScenarioJobClient;
 type ImageGenerate = typeof runRuntimeImageGenerate;
 type SpeechSynthesize = typeof runRuntimeSpeechSynthesize;
+
+function parseRatioValue(token: string): number | null {
+  const match = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(token.trim());
+  if (!match) return null;
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  return w > 0 && h > 0 ? w / h : null;
+}
+
+function parsePixelSize(token: string): { w: number; h: number } | null {
+  const match = /^(\d+)x(\d+)$/i.exec(token.trim());
+  if (!match) return null;
+  const w = Number(match[1]);
+  const h = Number(match[2]);
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+function pickClosestRatio(targetRatio: number, candidates: readonly string[]): string {
+  let best = candidates[0] ?? '';
+  let bestDiff = Number.POSITIVE_INFINITY;
+  for (const candidate of candidates) {
+    const value = parseRatioValue(candidate);
+    if (!value) continue;
+    const diff = Math.abs(Math.log(value / targetRatio));
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+function pickClosestPixelSize(targetRatio: number, supportedSizes: readonly string[]): string {
+  let best = '';
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const candidate of supportedSizes) {
+    const dims = parsePixelSize(candidate);
+    if (!dims) continue;
+    const ratioDiff = Math.abs(Math.log((dims.w / dims.h) / targetRatio));
+    const areaDiff = Math.abs(Math.log((dims.w * dims.h) / (1024 * 1024)));
+    const score = ratioDiff * 4 + areaDiff;
+    if (score < bestScore) {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+async function resolveImageGeometryForSlot(
+  client: StudioAIConsumptionClient,
+  rawAspectRatio: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<{ aspectRatio?: string; size?: string }> {
+  const requested = rawAspectRatio?.trim() || '';
+  if (!requested) return {};
+  if (!client.aiConfig?.get) return { aspectRatio: requested };
+  const snapshot = await client.aiConfig.get({ slotId: 'image' }).catch(() => null);
+  signal?.throwIfAborted();
+  const selection =
+    snapshot?.effectiveSelections?.find((entry) => entry.capabilityContract === 'image.generate')
+    ?? snapshot?.effectiveSelections?.[0];
+  if (!selection) return { aspectRatio: requested };
+  const profile =
+    selection.capabilityProfile
+    ?? (selection.resource?.oneofKind === 'local'
+      ? selection.resource.local.capabilityProfile
+      : selection.resource?.oneofKind === 'cloud'
+        ? selection.resource.cloud.target.capabilityProfile
+        : selection.resource?.oneofKind === 'external'
+          ? selection.resource.external.target.capabilityProfile
+          : undefined);
+  const imageCaps = profile?.detail?.oneofKind === 'image' ? profile.detail.image : null;
+  if (!imageCaps) {
+    return selection.resource?.oneofKind === 'local' ? {} : { aspectRatio: requested };
+  }
+  const supportedRatios = imageCaps.supportedAspectRatios ?? [];
+  const supportedSizes = imageCaps.supportedSizes ?? [];
+  const targetRatio = parseRatioValue(requested) ?? 1;
+  if (supportedRatios.includes(requested)) {
+    return { aspectRatio: requested };
+  }
+  if (supportedRatios.length > 0) {
+    const closest = pickClosestRatio(targetRatio, supportedRatios);
+    return closest ? { aspectRatio: closest } : {};
+  }
+  const closestPixel = pickClosestPixelSize(targetRatio, supportedSizes);
+  return closestPixel ? { size: closestPixel } : {};
+}
 
 export type StudioMediaCandidateRunnerDependencies = {
   client: StudioAIConsumptionClient;
@@ -83,6 +172,11 @@ export function createStudioMediaCandidateRunners(
 
   return Object.freeze({
     image: async (input) => {
+      const geometry = await resolveImageGeometryForSlot(
+        dependencies.client,
+        input.aspectRatio,
+        dependencies.signal,
+      );
       const result = await imageGenerate({
         runtime: { ai: imageScenarioJobs },
         signal: dependencies.signal,
@@ -90,7 +184,8 @@ export function createStudioMediaCandidateRunners(
         appId: STUDIO_RUNTIME_APP_ID,
         prompt: input.prompt,
         ...(input.count !== undefined ? { count: input.count } : {}),
-        ...(input.aspectRatio ? { aspectRatio: input.aspectRatio } : {}),
+        ...(geometry.aspectRatio ? { aspectRatio: geometry.aspectRatio } : {}),
+        ...(geometry.size ? { size: geometry.size } : {}),
         scenarioId: input.surfaceId,
         surfaceId: input.surfaceId,
       });
