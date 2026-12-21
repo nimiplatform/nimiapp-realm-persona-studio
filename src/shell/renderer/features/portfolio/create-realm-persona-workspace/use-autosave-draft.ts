@@ -47,8 +47,12 @@ export function useAutosaveDraft({
   t,
   setAutosave,
 }: UseAutosaveDraftParams): () => Promise<boolean> {
-  const scope = useStudioScope();
+  const currentScope = useStudioScope();
   const connected = useStudioConnected();
+  const scopeRef = useRef(currentScope);
+  scopeRef.current = currentScope;
+  const connectedRef = useRef(connected);
+  connectedRef.current = connected;
   const autosaveSequence = useRef(0);
   const autosaveQueue = useRef<Promise<boolean>>(Promise.resolve(true));
   const pendingSave = useRef<(() => Promise<boolean>) | null>(null);
@@ -56,7 +60,7 @@ export function useAutosaveDraft({
   const mounted = useRef(true);
   const flush = useCallback(async () => {
     if (timer.current !== null) window.clearTimeout(timer.current);
-    if (!connected || scope.signal.aborted) {
+    if (!connectedRef.current || scopeRef.current.signal.aborted) {
       if (!mounted.current) pendingSave.current = null;
       return false;
     }
@@ -64,12 +68,12 @@ export function useAutosaveDraft({
     pendingSave.current = null;
     if (pending) autosaveQueue.current = autosaveQueue.current.catch(() => undefined).then(pending);
     return autosaveQueue.current;
-  }, [scope, connected]);
+  }, []);
   useEffect(() => {
-    if (connected && pendingSave.current && !scope.signal.aborted) {
+    if (connected && pendingSave.current && !currentScope.signal.aborted) {
       void flush();
     }
-  }, [connected, scope, flush]);
+  }, [connected, currentScope, flush]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -86,6 +90,7 @@ export function useAutosaveDraft({
     autosaveSequence.current = sequence;
     setAutosave('saving', null);
     pendingSave.current = async () => {
+      const scope = scopeRef.current;
       const result: CreationDraftPersistResult = await persistCreationDraft(scope, draftKey, draft);
       if (!result.ok) {
         if (mounted.current && autosaveSequence.current === sequence) {

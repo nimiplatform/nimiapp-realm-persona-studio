@@ -116,4 +116,79 @@ describe('reference image source adoption', () => {
       { artifactId: 'artifact-replacement', reviewState: 'candidate-only', prompt: 'Owner portrait prompt' },
     ]));
   });
+
+  it('fences in-flight image generation and local import when switching drafts so portraits never bleed across drafts', async () => {
+    const draftKeyA = '01J00000000000000000000001';
+    const draftKeyB = '01J00000000000000000000002';
+    let resolveGeneration!: (value: unknown) => void;
+    imageRunner.mockReturnValueOnce(new Promise((resolve) => { resolveGeneration = resolve; }));
+
+    let finishUpload!: (buffer: ArrayBuffer) => void;
+    const uploadFile = {
+      name: 'draft-a-portrait.png', type: 'image/png', size: 3,
+      arrayBuffer: () => new Promise<ArrayBuffer>((resolve) => { finishUpload = resolve; }),
+    } as File;
+    let index: unknown = [];
+    const capability = detectLocalAssetImportCapability({
+      ai: { artifacts: {
+        uploadStream: async () => ({ artifactId: 'artifact-draft-a-upload', mimeType: 'image/png', sizeBytes: 3 }),
+        read: async () => ({ bytes: new Uint8Array([1, 2, 3]), mimeType: 'image/png', sizeBytes: 3 }),
+      } },
+      storage: {
+        readJson: async () => ({ value: index, sizeBytes: 1 }),
+        writeJson: async (_path: string, value: unknown) => { index = value; return { value, sizeBytes: 1 }; },
+      },
+    });
+
+    let activeKey = draftKeyA;
+    const drafts: Record<string, CreateRealmPersonaDraftInput> = {
+      [draftKeyA]: { ...createEmptyDraft(), referenceImagePrompt: 'Draft A portrait' },
+      [draftKeyB]: { ...createEmptyDraft(), referenceImagePrompt: 'Draft B portrait' },
+    };
+    const updateDraftSpy = vi.fn((patch: CreateRealmPersonaDraftPatchInput) => {
+      const current = drafts[activeKey]!;
+      drafts[activeKey] = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
+    });
+    const actions = {
+      updateDraft: updateDraftSpy,
+      setReferenceImageSourceMode: vi.fn(),
+      setReferenceSourceFailure: vi.fn(),
+      setReferenceAssetsLoading: vi.fn(),
+      setReferenceAssets: vi.fn(),
+    };
+    const hook = renderHook(({ key, draft }: { key: string; draft: CreateRealmPersonaDraftInput }) => useReferenceImage({
+      draftKey: key, draft, normalizedDraft: normalizeCreateRealmPersonaDraft(draft),
+      stage: 'review', localImportCapability: capability, locale: 'en', t, actions,
+    }), { initialProps: { key: draftKeyA, draft: drafts[draftKeyA]! } });
+
+    // Start both generation and upload on Draft A.
+    let genPromise!: Promise<void>;
+    let uploadPromise!: Promise<void>;
+    const input = document.createElement('input');
+    Object.defineProperty(input, 'files', { value: [uploadFile] });
+    act(() => {
+      genPromise = hook.result.current.runReferenceImageGeneration({ mode: 'fill', slot: 0 });
+      uploadPromise = hook.result.current.handleReferenceImageUpload({ currentTarget: input } as Parameters<typeof hook.result.current.handleReferenceImageUpload>[0]);
+    });
+
+    // Switch to Draft B before either Draft A operation settles.
+    activeKey = draftKeyB;
+    hook.rerender({ key: draftKeyB, draft: drafts[draftKeyB]! });
+    expect(hook.result.current.isGeneratingReferenceImage).toBe(false);
+    expect(hook.result.current.isImportingReferenceImage).toBe(false);
+
+    await act(async () => {
+      resolveGeneration({
+        ok: true, jobId: 'job-draft-a', artifacts: [{
+          artifactId: 'artifact-draft-a-gen', previewUrl: 'data:image/png;base64,AQID',
+        }],
+      });
+      finishUpload(new Uint8Array([1, 2, 3]).buffer);
+      await Promise.all([genPromise, uploadPromise]);
+    });
+
+    expect(updateDraftSpy).not.toHaveBeenCalled();
+    expect(drafts[draftKeyB]!.referenceImageCandidates).toEqual([]);
+    expect(drafts[draftKeyB]!.referenceImageUrl).toBe('');
+  });
 });

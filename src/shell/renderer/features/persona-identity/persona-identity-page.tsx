@@ -1,7 +1,7 @@
 import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.asset.r003
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Image, Mic2, PlayCircle } from 'lucide-react';
 import { Avatar, Button, FieldShell, InlineAlert, nimiToast, StatusBadge, Surface, TextareaField } from '@nimiplatform/kit/ui';
@@ -102,6 +102,16 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
   const [draft, setDraft] = useState<VoiceDemoCandidateInput>(() => createVoiceDraft(persona));
   const [result, setResult] = useState<RuntimeVoiceDemoSynthesisResult | null>(null);
   const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const activePersonaRef = useRef({ id: persona.id, mounted: true });
+  if (activePersonaRef.current.id !== persona.id) {
+    activePersonaRef.current = { id: persona.id, mounted: true };
+  }
+  useEffect(() => {
+    activePersonaRef.current.mounted = true;
+    return () => {
+      activePersonaRef.current.mounted = false;
+    };
+  }, []);
   const voices = useStudioVoicePresets();
   const voiceReady = !voices.loading && !voices.unavailable && voices.voices.some((voice) => voice.voiceId === draft.presetVoiceId);
   const payload = useMemo(() => buildReviewedVoiceDemoCandidatePayload(draft, persona), [persona, draft]);
@@ -110,10 +120,12 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
 
   async function synthesizeVoiceDemo() {
     if (!voiceReady || isSynthesizing) return;
+    const requestScope = activePersonaRef.current;
     setIsSynthesizing(true);
     setResult(null);
     try {
       const next = await synthesizeReviewedVoiceDemo(scope, draft, persona);
+      if (scope.signal.aborted || !activePersonaRef.current.mounted || activePersonaRef.current !== requestScope) return;
       setResult(next);
       if (next.ok) {
         nimiToast.success(t('voiceConfig.generated'));
@@ -129,7 +141,9 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
           artifactIds: next.runtime.artifactIds,
           ...(next.runtime.traceId ? { traceId: next.runtime.traceId } : {}),
         });
-        if (!persisted.ok) nimiToast.danger(t('assets.history.persistFailed'));
+        if (!scope.signal.aborted && activePersonaRef.current.mounted && activePersonaRef.current === requestScope && !persisted.ok) {
+          nimiToast.danger(t('assets.history.persistFailed'));
+        }
       } else {
         if (
           next.failure === 'runtime-capability-unavailable'
@@ -142,7 +156,9 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
         }
       }
     } finally {
-      setIsSynthesizing(false);
+      if (activePersonaRef.current.mounted && activePersonaRef.current === requestScope) {
+        setIsSynthesizing(false);
+      }
     }
   }
 
@@ -236,7 +252,7 @@ function IdentityBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
         description={t('identity.description')}
       />
       <VisualIdentitySection persona={persona} />
-      <VoiceDemoSection persona={persona} />
+      <VoiceDemoSection key={persona.id} persona={persona} />
     </>
   );
 }

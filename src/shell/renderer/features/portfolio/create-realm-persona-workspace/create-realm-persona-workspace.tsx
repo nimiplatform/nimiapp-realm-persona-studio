@@ -180,7 +180,6 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     extraSourceFields: [],
     acceptedForCreateFingerprint: graphAcceptedFingerprint,
   }), [draft, graphAcceptedFingerprint, seedResult, sourceMode]);
-  useStudioNavigationGuard('profile', edited && autosaveState !== 'saved', autosaveState === 'saving');
   const flushDraft = useAutosaveDraft({
     draftKey,
     draft,
@@ -290,6 +289,11 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
       }
     },
   });
+  useStudioNavigationGuard(
+    'profile',
+    edited && autosaveState !== 'saved',
+    autosaveState === 'saving' || createMutation.isPending,
+  );
 
   function submitCreate() {
     setValidationAttempt((attempt) => attempt + 1);

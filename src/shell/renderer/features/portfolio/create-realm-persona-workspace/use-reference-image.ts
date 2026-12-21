@@ -126,6 +126,9 @@ export function useReferenceImage({
   const scope = useStudioScope();
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  const draftScope = useRef({ key: draftKey, mounted: true });
+  // Returning to the same key starts a new editing scope; old requests stay stale.
+  if (draftScope.current.key !== draftKey) draftScope.current = { key: draftKey, mounted: true };
   const [referenceImageGenerationTarget, setReferenceImageGenerationTarget] = useState<ReferenceImageGenerationTarget | null>(null);
   const [referenceImageFailure, setReferenceImageFailure] = useState<{ message: string; slotId?: 'main' | 'image' } | null>(null);
   const [referenceCandidateLoadFailures, setReferenceCandidateLoadFailures] = useState<Set<string>>(() => new Set());
@@ -133,16 +136,33 @@ export function useReferenceImage({
   const [isOptimizingImagePrompt, setIsOptimizingImagePrompt] = useState(false);
   const referenceImageFileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    draftScope.current.mounted = true;
+    return () => {
+      draftScope.current.mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setReferenceImageGenerationTarget(null);
+    setReferenceImageFailure(null);
+    setReferenceCandidateLoadFailures(new Set());
+    setIsImportingReferenceImage(false);
+    setIsOptimizingImagePrompt(false);
+  }, [draftKey]);
+
   const refreshReferenceAssets = useCallback(async () => {
+    const requestScope = draftScope.current;
     actions.setReferenceAssetsLoading();
     const result = await loadExistingReferenceAssets(scope, draftKey, localImportCapability);
+    if (scope.signal.aborted || !draftScope.current.mounted || draftScope.current !== requestScope) return;
     actions.setReferenceAssets({
       entries: result.entries,
       unavailableCount: result.unavailableCount,
       sourceUnavailable: result.sourceUnavailable,
       failed: result.sourceUnavailable,
     });
-  }, [actions, draftKey, localImportCapability]);
+  }, [actions, draftKey, localImportCapability, scope]);
 
   useEffect(() => {
     if (stage !== 'review') return undefined;
@@ -169,11 +189,13 @@ export function useReferenceImage({
       return;
     }
 
+    const requestScope = draftScope.current;
     setReferenceImageGenerationTarget(target);
     setReferenceImageFailure(null);
     const prompt = currentDraft.referenceImagePrompt;
     try {
       const result = await generatePersonaReferenceImage(scope, { prompt, count: 1 });
+      if (scope.signal.aborted || !draftScope.current.mounted || draftScope.current !== requestScope) return;
       if (!result.ok) {
         logCreateFlowFailure('create-flow.reference-image', result.cause);
         const message = translateCreateFlowFailure(result.cause, t);
@@ -231,7 +253,9 @@ export function useReferenceImage({
       });
       setReferenceImageFailure(null);
     } finally {
-      setReferenceImageGenerationTarget(null);
+      if (draftScope.current.mounted && draftScope.current === requestScope) {
+        setReferenceImageGenerationTarget(null);
+      }
     }
   }
 
@@ -256,6 +280,7 @@ export function useReferenceImage({
    */
   async function optimizeReferenceImagePrompt() {
     if (isOptimizingImagePrompt || referenceImageGenerationTarget) return;
+    const requestScope = draftScope.current;
     setIsOptimizingImagePrompt(true);
     setReferenceImageFailure(null);
     try {
@@ -269,6 +294,7 @@ export function useReferenceImage({
         visualSupplement: draft.visualSupplement,
         locale,
       });
+      if (scope.signal.aborted || !draftScope.current.mounted || draftScope.current !== requestScope) return;
       if (result.ok) {
         actions.updateDraft({ referenceImagePrompt: result.prompt });
         nimiToast.success(t('create.imagePromptOptimized'));
@@ -282,7 +308,9 @@ export function useReferenceImage({
         }
       }
     } finally {
-      setIsOptimizingImagePrompt(false);
+      if (draftScope.current.mounted && draftScope.current === requestScope) {
+        setIsOptimizingImagePrompt(false);
+      }
     }
   }
 
@@ -346,10 +374,12 @@ export function useReferenceImage({
       actions.setReferenceSourceFailure(t('assets.visualChange.uploadInvalid'));
       return;
     }
+    const requestScope = draftScope.current;
     setIsImportingReferenceImage(true);
     actions.setReferenceSourceFailure(null);
     try {
       const result = await importLocalAssetFile(scope, file, localImportCapability);
+      if (scope.signal.aborted || !draftScope.current.mounted || draftScope.current !== requestScope) return;
       if (!result.ok) {
         actions.setReferenceSourceFailure(t(result.failure === 'capability-unavailable'
           ? 'create.reference.uploadUnavailable'
@@ -361,6 +391,7 @@ export function useReferenceImage({
         return;
       }
       await refreshReferenceAssets();
+      if (scope.signal.aborted || !draftScope.current.mounted || draftScope.current !== requestScope) return;
       const previewUrl = referenceImageCandidatePreviewUrl(result.record.previewUrl, result.record.artifactId);
       if (!previewUrl) {
         actions.setReferenceSourceFailure(t('create.reference.uploadLocalOnly'));
@@ -368,7 +399,9 @@ export function useReferenceImage({
       }
       adoptReferenceImageUrl(previewUrl, { artifactId: result.record.artifactId, sourceKind: 'imported' });
     } finally {
-      setIsImportingReferenceImage(false);
+      if (draftScope.current.mounted && draftScope.current === requestScope) {
+        setIsImportingReferenceImage(false);
+      }
     }
   }
 

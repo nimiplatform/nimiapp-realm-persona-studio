@@ -1,5 +1,7 @@
 import { renderStudioHook as renderHook, studioTestScope } from '../../../../../test/studio-scope.js';
-import { act, cleanup } from '@testing-library/react';
+import { StudioScopeProvider, type StudioScope } from '../../../app-shell/studio-scope.js';
+import { act, cleanup, renderHook as rawRenderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { normalizeCreateRealmPersonaDraft, type CreateRealmPersonaDraftInput } from '../create-persona-draft.js';
 import { initialReferenceImagePromptFromDraft } from '../persona-reference-image.js';
@@ -83,4 +85,45 @@ it.each([
     draftKey: params.draftKey, displayName: 'portfolio.localDrafts.untitled',
   }));
   expect(storage.remove).not.toHaveBeenCalled();
+});
+
+it('preserves a pending draft across transient disconnect and flushes automatically on reconnect without re-dirtying saved drafts', async () => {
+  const disconnectedCtrl = new AbortController();
+  disconnectedCtrl.abort(new DOMException('Disconnected', 'AbortError'));
+  const disconnectedScope = { ...studioTestScope, signal: disconnectedCtrl.signal } as StudioScope;
+  const reconnectedScope = { ...studioTestScope, signal: new AbortController().signal } as StudioScope;
+
+  let currentScope: StudioScope = studioTestScope;
+  let currentConnected = true;
+  const Wrapper = ({ children }: { children: ReactNode }) => (
+    <StudioScopeProvider scope={currentScope} connected={currentConnected}>{children}</StudioScopeProvider>
+  );
+
+  const hook = rawRenderHook((input) => useAutosaveDraft(input), {
+    initialProps: params,
+    wrapper: Wrapper,
+  });
+
+  // Disconnect before the 800ms debounce timer completes.
+  currentScope = disconnectedScope;
+  currentConnected = false;
+  hook.rerender(params);
+  await act(async () => { vi.advanceTimersByTime(1000); });
+  expect(storage.persist).not.toHaveBeenCalled();
+
+  // Reconnect: the pending draft must flush automatically through the reconnected scope.
+  currentScope = reconnectedScope;
+  currentConnected = true;
+  hook.rerender(params);
+  await act(async () => { await Promise.resolve(); });
+  expect(storage.persist).toHaveBeenCalledTimes(1);
+  expect(storage.persist).toHaveBeenCalledWith(reconnectedScope, params.draftKey, params.draft);
+  expect(setAutosave).toHaveBeenLastCalledWith('saved', null);
+
+  // A subsequent transient disconnect on an already-saved draft must not re-mark it as saving.
+  setAutosave.mockClear();
+  currentScope = disconnectedScope;
+  currentConnected = false;
+  hook.rerender(params);
+  expect(setAutosave).not.toHaveBeenCalled();
 });

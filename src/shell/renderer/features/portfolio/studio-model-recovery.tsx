@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getNimiShell, type NimiShellEvents } from '@nimiplatform/app-shell';
+import { getNimiShell, isNimiSlotReady, type NimiShellEvents } from '@nimiplatform/app-shell';
 import { Button } from '@nimiplatform/kit/ui';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
 
@@ -16,8 +16,16 @@ export function StudioModelRecovery({ slotId, onRetry }: {
     function onSlotChange({ detail }: NimiShellEvents['nimi:slot-change']) {
       if (detail.slotId !== slotId) return;
       const slot = detail.slot;
-      setUpdated(slot?.slotId === slotId && slot.source !== 'unset'
-        && ['local-configured', 'cloud-configured', 'external-configured'].includes(slot.posture));
+      if (!slot || slot.slotId !== slotId) {
+        setUpdated(false);
+        return;
+      }
+      setUpdated(
+        typeof slot.ready === 'boolean'
+          ? isNimiSlotReady(slot)
+          : (slot.source !== 'unset'
+            && ['local-configured', 'cloud-configured', 'external-configured'].includes(slot.posture)),
+      );
     }
     shell.addEventListener('nimi:slot-change', onSlotChange);
     return () => shell.removeEventListener('nimi:slot-change', onSlotChange);

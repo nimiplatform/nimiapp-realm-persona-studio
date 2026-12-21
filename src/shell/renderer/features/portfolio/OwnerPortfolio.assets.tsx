@@ -144,14 +144,38 @@ function useCreativeAssetHistory(personaId: string) {
   const scope = useStudioScope();
   const [creativeHistory, setCreativeHistory] = useState<CreativeAssetHistoryRecord[]>([]);
   const [creativeHistoryUnavailable, setCreativeHistoryUnavailable] = useState(false);
-
-  const refreshCreativeHistory = useCallback(async () => {
-    const result = await loadLocalCreativeAssetHistory(scope, personaId);
-    setCreativeHistory(result.records);
-    setCreativeHistoryUnavailable(!result.ok || result.unavailableCount > 0);
-  }, [personaId]);
+  const requestRef = useRef({ seq: 0, personaId, mounted: true });
+  if (requestRef.current.personaId !== personaId) {
+    requestRef.current = { seq: requestRef.current.seq + 1, personaId, mounted: true };
+  }
 
   useEffect(() => {
+    requestRef.current.mounted = true;
+    return () => {
+      requestRef.current.mounted = false;
+      requestRef.current.seq += 1;
+    };
+  }, []);
+
+  const refreshCreativeHistory = useCallback(async () => {
+    const seq = ++requestRef.current.seq;
+    const requestedPersonaId = personaId;
+    const result = await loadLocalCreativeAssetHistory(scope, requestedPersonaId);
+    if (
+      scope.signal.aborted
+      || !requestRef.current.mounted
+      || requestRef.current.seq !== seq
+      || requestRef.current.personaId !== requestedPersonaId
+    ) {
+      return;
+    }
+    setCreativeHistory(result.records);
+    setCreativeHistoryUnavailable(!result.ok || result.unavailableCount > 0);
+  }, [personaId, scope]);
+
+  useEffect(() => {
+    setCreativeHistory([]);
+    setCreativeHistoryUnavailable(false);
     void refreshCreativeHistory();
     const handleHistoryUpdate = () => void refreshCreativeHistory();
     window.addEventListener(CREATIVE_ASSET_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
@@ -222,6 +246,7 @@ export function PersonaVisualIdentityDialog({
         data-testid="persona-visual-identity-dialog"
       >
         <VisualIdentityChangeEditor
+          key={persona.id}
           persona={persona}
           creativeHistory={creativeHistory}
           onHistoryUpdated={refreshCreativeHistory}
@@ -245,7 +270,7 @@ export function PersonaVisualIdentityDialog({
         )}
         data-testid="persona-visual-image-editor-dialog"
       >
-        <VisualImageEditorWorkspace persona={persona} initialFile={imageEditorFile} onHistoryUpdated={refreshCreativeHistory} />
+        <VisualImageEditorWorkspace key={persona.id} persona={persona} initialFile={imageEditorFile} onHistoryUpdated={refreshCreativeHistory} />
       </OverlayShell>
     </>
   );
@@ -298,6 +323,7 @@ export function PersonaVoiceEditorDialog({
       data-testid="persona-voice-editor-dialog"
     >
       <VoiceChangeEditor
+        key={persona.id}
         persona={persona}
         creativeHistory={creativeHistory}
         onHistoryUpdated={refreshCreativeHistory}
@@ -369,6 +395,13 @@ function VisualIdentityChangeEditor({
   const scope = useStudioScope();
   const { t } = useStudioI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [mode, setMode] = useState<VisualIdentityMode | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
@@ -459,6 +492,7 @@ function VisualIdentityChangeEditor({
         ...createVisualImageGenerationDraft(),
         prompt: normalizedPrompt,
       }, persona);
+      if (scope.signal.aborted || !mountedRef.current) return;
       setGenerationResult(result);
       if (result.ok) {
         const previewUrl = result.runtime.previewUrls[0];
@@ -474,8 +508,10 @@ function VisualIdentityChangeEditor({
           artifactIds: result.runtime.artifactIds,
           ...(result.runtime.traceId ? { traceId: result.runtime.traceId } : {}),
         });
+        if (scope.signal.aborted || !mountedRef.current) return;
         if (!persisted.ok) nimiToast.danger(t('assets.history.persistFailed'));
         await onHistoryUpdated();
+        if (scope.signal.aborted || !mountedRef.current) return;
         nimiToast.success(t('assets.imageGenerated'));
       } else if (isMediaCapabilityUnavailable(result.failure)) {
         nimiToast.info(translateVisualCandidateFailure(result, t));
@@ -483,7 +519,7 @@ function VisualIdentityChangeEditor({
         nimiToast.danger(translateVisualCandidateFailure(result, t));
       }
     } finally {
-      setIsGenerating(false);
+      if (mountedRef.current) setIsGenerating(false);
     }
   }
 
@@ -744,6 +780,13 @@ function VoiceChangeEditor({
   const scope = useStudioScope();
   const { locale, t } = useStudioI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [mode, setMode] = useState<VoiceChangeMode | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
@@ -803,6 +846,7 @@ function VoiceChangeEditor({
     setSynthesisResult(null);
     try {
       const result = await synthesizeReviewedVoiceDemo(scope, voiceDraft, persona);
+      if (scope.signal.aborted || !mountedRef.current) return;
       setSynthesisResult(result);
       if (result.ok) {
         const previewUrl = result.runtime.previewUrls[0];
@@ -818,7 +862,9 @@ function VoiceChangeEditor({
           artifactIds: result.runtime.artifactIds,
           ...(result.runtime.traceId ? { traceId: result.runtime.traceId } : {}),
         });
+        if (scope.signal.aborted || !mountedRef.current) return;
         await onHistoryUpdated();
+        if (scope.signal.aborted || !mountedRef.current) return;
         if (!persisted.ok) nimiToast.danger(t('assets.history.persistFailed'));
         nimiToast.success(t('assets.voiceGenerated'));
       } else if (isMediaCapabilityUnavailable(result.failure)) {
@@ -827,7 +873,7 @@ function VoiceChangeEditor({
         nimiToast.danger(translateVoiceCandidateFailure(result, t));
       }
     } finally {
-      setIsSynthesizing(false);
+      if (mountedRef.current) setIsSynthesizing(false);
     }
   }
 

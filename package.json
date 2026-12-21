@@ -63,8 +63,8 @@
     "vite": "^8.3.8",
     "vitest": "^4.1.7",
     "yaml": "^2.9.0",
-    "@nimiplatform/app-tools": "^0.17.0-rc.1",
-    "@nimiplatform/nimi-coding": "0.7.1"
+    "@nimiplatform/app-tools": "^0.18.0",
+    "@nimiplatform/nimi-coding": "^0.7.1"
   },
   "dependencies": {
     "@capacitor/android": "8.6.0",
@@ -80,9 +80,9 @@
     "react-router-dom": "^7.15.1",
     "scheduler": "^0.27.0",
     "zustand": "^5.0.13",
-    "@nimiplatform/sdk": "^0.26.0-rc.1",
-    "@nimiplatform/app-shell": "^0.26.0-rc.1",
-    "@nimiplatform/kit": "^0.26.0-rc.1"
+    "@nimiplatform/sdk": "^0.27.0",
+    "@nimiplatform/app-shell": "^0.27.0",
+    "@nimiplatform/kit": "^0.27.0"
   },
   "author": "Nimi Team",
   "license": "MIT"

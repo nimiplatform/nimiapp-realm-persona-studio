@@ -228,4 +228,369 @@ describe('App reconnect recovery', () => {
 
     view.unmount();
   });
+
+  it('clears revoked latch on explicit signed-out, handles 0.27 retained/reason scope-change, and retires on manual-disconnect or viewKey switch', async () => {
+    const createPersonaSpy = vi.fn();
+    const makeScope = (viewKey: string) => ({
+      client: {
+        storage: { readJson: async () => ({ value: { scheme: 'light' }, sizeBytes: 18 }), writeJson: vi.fn(), removeJson: vi.fn() },
+        realm: { personaCharacter: { create: createPersonaSpy } },
+      },
+      features: { modelSettings: true, localAgents: false, agentManagement: false },
+      signal: new AbortController().signal,
+      viewKey,
+    }) as unknown as StudioScope;
+
+    const aliceIdentity = {
+      status: 'signed-in' as const,
+      user: { displayName: 'Alice', accountId: 'acct-alice' },
+      viewKey: 'alice-view',
+      signal: new AbortController().signal,
+    };
+    const bobIdentity = {
+      status: 'signed-in' as const,
+      user: { displayName: 'Bob', accountId: 'acct-bob' },
+      viewKey: 'bob-view',
+      signal: new AbortController().signal,
+    };
+
+    const scopeAlice = makeScope('alice-view');
+    let currentSnapshot: NimiAppSessionSnapshot = {
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    };
+
+    const shell = document.createElement('nimi-shell') as HTMLElement & {
+      ready: boolean;
+      snapshot: NimiAppSessionSnapshot;
+      bootstrap: { carrier: string };
+      session: null;
+    };
+    Object.defineProperties(shell, {
+      ready: { configurable: true, get: () => true },
+      snapshot: { configurable: true, get: () => currentSnapshot },
+      bootstrap: { configurable: true, get: () => ({ carrier: 'hosted-web' }) },
+      session: { configurable: true, get: () => null },
+    });
+    document.body.appendChild(shell);
+
+    try {
+      const view = render(
+        <StudioShellProvider>
+          <App />
+        </StudioShellProvider>,
+      );
+
+      // Signed-out / canceled login keeps private workspace unmounted and never creates a Realm identity.
+      expect(view.queryByTestId('workspace-ready')).toBeNull();
+      expect(createPersonaSpy).not.toHaveBeenCalled();
+
+      // Connect Alice.
+      act(() => {
+        currentSnapshot = {
+          identity: aliceIdentity,
+          runtime: { status: 'connected', scope: scopeAlice },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: { viewKey: 'alice-view', scope: scopeAlice },
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: scopeAlice, viewKey: 'alice-view', retained: false, reason: 'connected' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      const draftBox = () => view.findByRole('textbox', { name: 'Draft' }) as Promise<HTMLTextAreaElement>;
+      fireEvent.change(await draftBox(), { target: { value: 'Alice draft' } });
+
+      // Transient disconnect (retained: true) keeps workspace and draft intact.
+      act(() => {
+        currentSnapshot = {
+          identity: aliceIdentity,
+          runtime: { status: 'recovering' },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: { viewKey: 'alice-view', scope: null },
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: 'alice-view', retained: true, reason: 'transient-disconnect' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      expect((await draftBox()).value).toBe('Alice draft');
+
+      // Revocation immediately retires the private workspace and latches revoked.
+      act(() => {
+        currentSnapshot = {
+          identity: aliceIdentity,
+          runtime: { status: 'unavailable' },
+          busy: 'none',
+          issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+          pendingRevocation: false,
+          webView: null,
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+
+      // Explicit signed-out clears the revoked latch.
+      act(() => {
+        currentSnapshot = {
+          identity: { status: 'signed-out' },
+          runtime: { status: 'disconnected', reason: 'signed-out' },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: null,
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'signed-out' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+
+      // Subsequent sign-in as Bob mounts a clean private view with zero Alice draft bleed.
+      const scopeBob = makeScope('bob-view');
+      act(() => {
+        currentSnapshot = {
+          identity: bobIdentity,
+          runtime: { status: 'connected', scope: scopeBob },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: { viewKey: 'bob-view', scope: scopeBob },
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: scopeBob, viewKey: 'bob-view', retained: false, reason: 'connected' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      expect((await draftBox()).value).toBe('');
+      fireEvent.change(await draftBox(), { target: { value: 'Bob draft' } });
+
+      // Explicit manual-disconnect (retained: false) retires the private view cleanly.
+      act(() => {
+        currentSnapshot = {
+          identity: bobIdentity,
+          runtime: { status: 'disconnected', reason: 'manual-disconnect' },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: null,
+        };
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' },
+        }));
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: currentSnapshot } }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+      expect(createPersonaSpy).not.toHaveBeenCalled();
+
+      view.unmount();
+    } finally {
+      shell.remove();
+    }
+  });
+
+  it('retires mobile workspace on explicit manual-disconnect and clears revoked latch on explicit signed-out', async () => {
+    const identity = {
+      status: 'signed-in' as const, user: null, viewKey: 'alice', signal: new AbortController().signal,
+    };
+    const makeConnected = (viewKey: string): NimiAppSessionSnapshot => ({
+      identity,
+      runtime: {
+        status: 'connected',
+        scope: {
+          client: { primary: { bindingId: 'pc-a' }, sourceRevision: 3, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
+          signal: new AbortController().signal,
+          viewKey,
+        } as unknown as StudioScope,
+      },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    });
+
+    const { session, setSnapshot } = createFakeSession(makeConnected('conn-1'));
+    const view = render(<StudioShellProvider session={session}><App /></StudioShellProvider>);
+    const input = () => view.findByRole('textbox', { name: 'Draft' }) as Promise<HTMLTextAreaElement>;
+    fireEvent.change(await input(), { target: { value: 'mobile draft' } });
+
+    // Explicit manual-disconnect must retire the mobile view instead of retaining the old admission.
+    act(() => setSnapshot({
+      identity,
+      runtime: { status: 'disconnected', reason: 'manual-disconnect' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }));
+    expect(view.queryByRole('textbox')).toBeNull();
+
+    // Pending revocation followed by explicit signed-out clears latch so reconnection mounts cleanly.
+    act(() => setSnapshot({ ...makeConnected('conn-2'), pendingRevocation: true }));
+    expect(view.queryByRole('textbox')).toBeNull();
+    act(() => setSnapshot({
+      identity: { status: 'signed-out' },
+      runtime: { status: 'disconnected', reason: 'signed-out' },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    }));
+    expect(view.queryByRole('textbox')).toBeNull();
+    act(() => setSnapshot(makeConnected('conn-3')));
+    expect((await input()).value).toBe('');
+
+    view.unmount();
+  });
+
+  it('preserves unsaved Android drafts when <nimi-shell> emits session-changed on background suspend while still retiring on manual-disconnect, revoked, and signed-out', async () => {
+    const identity = {
+      status: 'signed-in' as const, user: null, viewKey: 'alice', signal: new AbortController().signal,
+    };
+    const makeConnected = (viewKey: string, bindingId = 'pc-a', sourceRevision = 3): NimiAppSessionSnapshot => ({
+      identity,
+      runtime: {
+        status: 'connected',
+        scope: {
+          client: { primary: { bindingId }, sourceRevision, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
+          signal: new AbortController().signal,
+          viewKey,
+        } as unknown as StudioScope,
+      },
+      busy: 'none',
+      issue: null,
+      pendingRevocation: false,
+      webView: null,
+    });
+
+    const first = makeConnected('conn-1');
+    const { session, setSnapshot } = createFakeSession(first);
+    const shell = document.createElement('nimi-shell') as HTMLElement & {
+      ready: boolean;
+      snapshot: NimiAppSessionSnapshot;
+      bootstrap: { carrier: string };
+      session: NimiAppSession;
+    };
+    Object.defineProperties(shell, {
+      ready: { configurable: true, get: () => true },
+      snapshot: { configurable: true, get: () => session.getSnapshot() },
+      bootstrap: { configurable: true, get: () => ({ carrier: 'mobile' }) },
+      session: { configurable: true, get: () => session },
+    });
+    document.body.appendChild(shell);
+
+    try {
+      const view = render(<StudioShellProvider session={session}><App /></StudioShellProvider>);
+      const input = () => view.findByRole('textbox', { name: 'Draft' }) as Promise<HTMLTextAreaElement>;
+      fireEvent.change(await input(), { target: { value: 'unsaved android draft' } });
+
+      // Android background suspend / transient peer close: webView is null so <nimi-shell> emits session-changed with retained: false.
+      act(() => {
+        setSnapshot({ ...first, runtime: { status: 'disconnected' } });
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'session-changed' },
+        }));
+      });
+      expect((await input()).value).toBe('unsaved android draft');
+
+      // Reconnecting to the same admitted PC & revision keeps the draft mounted without remounting.
+      act(() => {
+        const reconnected = makeConnected('conn-2', 'pc-a', 3);
+        setSnapshot(reconnected);
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: {
+            scope: reconnected.runtime.status === 'connected' ? reconnected.runtime.scope : null,
+            viewKey: 'conn-2',
+            retained: false,
+            reason: 'connected',
+          },
+        }));
+      });
+      expect((await input()).value).toBe('unsaved android draft');
+      expect(routeUnmountSpy).not.toHaveBeenCalled();
+
+      // Explicit manual-disconnect still retires the mobile view.
+      act(() => {
+        setSnapshot({ ...first, runtime: { status: 'disconnected', reason: 'manual-disconnect' } });
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' },
+        }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+
+      // Reconnect, then test revocation -> explicit signed-out clears latch -> clean fresh mount.
+      act(() => {
+        const reconnected = makeConnected('conn-3', 'pc-a', 3);
+        setSnapshot(reconnected);
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: {
+            scope: reconnected.runtime.status === 'connected' ? reconnected.runtime.scope : null,
+            viewKey: 'conn-3',
+            retained: false,
+            reason: 'connected',
+          },
+        }));
+      });
+      fireEvent.change(await input(), { target: { value: 'after reconnect' } });
+
+      act(() => {
+        setSnapshot({
+          ...first,
+          runtime: { status: 'unavailable' },
+          issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+        });
+        shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' },
+        }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+
+      act(() => {
+        setSnapshot({
+          identity: { status: 'signed-out' },
+          runtime: { status: 'disconnected', reason: 'signed-out' },
+          busy: 'none',
+          issue: null,
+          pendingRevocation: false,
+          webView: null,
+        });
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: { scope: null, viewKey: null, retained: false, reason: 'signed-out' },
+        }));
+      });
+      expect(view.queryByRole('textbox')).toBeNull();
+
+      act(() => {
+        const fresh = makeConnected('conn-4', 'pc-a', 3);
+        setSnapshot(fresh);
+        shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
+          detail: {
+            scope: fresh.runtime.status === 'connected' ? fresh.runtime.scope : null,
+            viewKey: 'conn-4',
+            retained: false,
+            reason: 'connected',
+          },
+        }));
+      });
+      expect((await input()).value).toBe('');
+
+      view.unmount();
+    } finally {
+      shell.remove();
+    }
+  });
 });

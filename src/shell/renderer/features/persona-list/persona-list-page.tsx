@@ -1,5 +1,5 @@
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ChevronRight, FilePenLine, Info, LayoutGrid, Plus, RefreshCw, Sparkles, ArrowRight } from 'lucide-react';
@@ -324,9 +324,20 @@ export function PersonaListPage() {
     queryFn: () => listOwnerPortfolioPersonas(scope),
   });
 
+  const draftRefreshRef = useRef({ seq: 0, mounted: true });
+  useEffect(() => {
+    draftRefreshRef.current.mounted = true;
+    return () => {
+      draftRefreshRef.current.mounted = false;
+      draftRefreshRef.current.seq += 1;
+    };
+  }, []);
+
   const refreshDraftHistory = useCallback(async () => {
+    const seq = ++draftRefreshRef.current.seq;
     setDraftHistoryStatus('loading');
     const result = await loadCreationDraftHistory(scope);
+    if (scope.signal.aborted || !draftRefreshRef.current.mounted || draftRefreshRef.current.seq !== seq) return;
     if (!result.ok) {
       setDraftEntries([]);
       setDraftImages({});
@@ -340,12 +351,13 @@ export function PersonaListPage() {
       const referenceImageUrl = draft.ok && draft.record ? draft.record.referenceImageUrl || null : null;
       return [entry.draftKey, referenceImageUrl] as const;
     }));
+    if (scope.signal.aborted || !draftRefreshRef.current.mounted || draftRefreshRef.current.seq !== seq) return;
 
     setDraftEntries(result.entries);
     setDraftImages(Object.fromEntries(imageEntries));
     setDraftHistoryPartial(result.unavailableCount > 0);
     setDraftHistoryStatus('ready');
-  }, []);
+  }, [scope]);
 
   useEffect(() => {
     const handleHistoryUpdated = () => void refreshDraftHistory();

@@ -461,6 +461,13 @@ export function ReviewStage({
           description={draft.description || draft.concept}
           greeting={draft.greeting || ''}
           identity={draft.concept}
+          imageUrl={
+            normalizedDraft.referenceImageUrl
+            && !referenceImageLoadFailed
+            && !referenceImage.referenceCandidateLoadFailures.has(normalizedDraft.referenceImageUrl)
+              ? normalizedDraft.referenceImageUrl
+              : null
+          }
           traits={
             draft.personaArchetype
               ? [translatePersonaArchetypeLabel(draft.personaArchetype as PersonaArchetype, t)]
