@@ -49,6 +49,8 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: null,
       webView: null,
     };
     const listeners = new Set<() => void>();
@@ -78,6 +80,12 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
     expect(document.getElementById('root')?.hasAttribute('inert')).toBe(true);
 
     const controller = new AbortController();
+    const scope = {
+          client: {} as never,
+          features: { modelSettings: true, localAgents: false, agentManagement: false },
+          signal: controller.signal,
+          viewKey: 'view-1',
+        };
     currentSnapshot = {
       identity: {
         status: 'signed-in',
@@ -87,16 +95,13 @@ describe('Studio delegates identity and transport to @nimiplatform/app-shell', (
       },
       runtime: {
         status: 'connected',
-        scope: {
-          client: {} as never,
-          features: { modelSettings: true, localAgents: false, agentManagement: false },
-          signal: controller.signal,
-          viewKey: 'view-1',
-        },
+        scope,
       },
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: scope.viewKey, scope },
       webView: null,
     };
     for (const listener of listeners) listener();

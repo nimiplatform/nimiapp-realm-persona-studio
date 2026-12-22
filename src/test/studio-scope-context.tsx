@@ -22,6 +22,8 @@ export function StudioTestProviders({ children, scope = studioTestScope }: { chi
     busy: 'none',
     issue: null,
     pendingRevocation: false,
+    revoked: false,
+    view: { viewKey: scope.viewKey, scope },
     webView: null,
   };
   const session = {

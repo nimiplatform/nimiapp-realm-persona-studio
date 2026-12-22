@@ -99,14 +99,14 @@ describe('App reconnect recovery', () => {
         client: { primary: { bindingId }, sourceRevision, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
         signal: new AbortController().signal, viewKey,
       } as unknown as StudioScope;
-      return { identity, runtime: { status: 'connected', scope }, busy: 'none', issue: null, pendingRevocation: false, webView: null };
+      return { identity, runtime: { status: 'connected', scope }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, view: { viewKey, scope }, webView: null };
     }
     const first = connected('connection-1', 'pc-a', 3);
     const { session, setSnapshot } = createFakeSession(first);
     const view = render(<StudioShellProvider session={session}><App /></StudioShellProvider>);
     const input = () => view.findByRole('textbox', { name: 'Draft' }) as Promise<HTMLTextAreaElement>;
     fireEvent.change(await input(), { target: { value: 'private draft' } });
-    act(() => setSnapshot({ ...first, runtime: { status: 'disconnected' } }));
+    act(() => setSnapshot({ ...first, view: null, runtime: { status: 'disconnected' } }));
     act(() => setSnapshot(connected('connection-2', 'pc-a', 3)));
     expect((await input()).value).toBe('private draft');
     for (const next of [
@@ -122,7 +122,7 @@ describe('App reconnect recovery', () => {
       expect(field.value).toBe('');
       fireEvent.change(field, { target: { value: 'new private draft' } });
     }
-    act(() => setSnapshot({ ...first, pendingRevocation: true }));
+    act(() => setSnapshot({ ...first, pendingRevocation: true, revoked: true, view: null }));
     expect(view.queryByRole('textbox')).toBeNull();
     view.unmount();
   });
@@ -158,6 +158,8 @@ describe('App reconnect recovery', () => {
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: 'web-view-1', scope: scopeA },
       webView: { viewKey: 'web-view-1', scope: scopeA },
     });
 
@@ -183,6 +185,8 @@ describe('App reconnect recovery', () => {
         busy: 'none',
         issue: null,
         pendingRevocation: false,
+        revoked: false,
+        view: { viewKey: 'web-view-1', scope: null },
         webView: { viewKey: 'web-view-1', scope: null },
       });
     });
@@ -201,6 +205,8 @@ describe('App reconnect recovery', () => {
         busy: 'none',
         issue: null,
         pendingRevocation: false,
+        revoked: false,
+        view: { viewKey: 'web-view-1', scope: scopeB },
         webView: { viewKey: 'web-view-1', scope: scopeB },
       });
     });
@@ -220,6 +226,8 @@ describe('App reconnect recovery', () => {
         busy: 'none',
         issue: null,
         pendingRevocation: false,
+        revoked: false,
+        view: { viewKey: 'web-view-1', scope: null },
         webView: { viewKey: 'web-view-1', scope: null },
       });
     });
@@ -229,7 +237,7 @@ describe('App reconnect recovery', () => {
     view.unmount();
   });
 
-  it('clears revoked latch on explicit signed-out, handles 0.27 retained/reason scope-change, and retires on manual-disconnect or viewKey switch', async () => {
+  it('clears revoked latch on explicit signed-out, handles 0.28 retained/reason scope-change, and retires on manual-disconnect or viewKey switch', async () => {
     const createPersonaSpy = vi.fn();
     const makeScope = (viewKey: string) => ({
       client: {
@@ -261,6 +269,8 @@ describe('App reconnect recovery', () => {
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: null,
       webView: null,
     };
 
@@ -297,6 +307,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: { viewKey: 'alice-view', scope: scopeAlice },
           webView: { viewKey: 'alice-view', scope: scopeAlice },
         };
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -315,6 +327,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: { viewKey: 'alice-view', scope: null },
           webView: { viewKey: 'alice-view', scope: null },
         };
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -332,6 +346,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
           pendingRevocation: false,
+          revoked: true,
+          view: null,
           webView: null,
         };
         shell.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
@@ -350,6 +366,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: null,
           webView: null,
         };
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -368,6 +386,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: { viewKey: 'bob-view', scope: scopeBob },
           webView: { viewKey: 'bob-view', scope: scopeBob },
         };
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -386,6 +406,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: null,
           webView: null,
         };
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
@@ -406,21 +428,14 @@ describe('App reconnect recovery', () => {
     const identity = {
       status: 'signed-in' as const, user: null, viewKey: 'alice', signal: new AbortController().signal,
     };
-    const makeConnected = (viewKey: string): NimiAppSessionSnapshot => ({
-      identity,
-      runtime: {
-        status: 'connected',
-        scope: {
+    const makeConnected = (viewKey: string): NimiAppSessionSnapshot => {
+      const scope = {
           client: { primary: { bindingId: 'pc-a' }, sourceRevision: 3, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
           signal: new AbortController().signal,
           viewKey,
-        } as unknown as StudioScope,
-      },
-      busy: 'none',
-      issue: null,
-      pendingRevocation: false,
-      webView: null,
-    });
+        } as unknown as StudioScope;
+      return { identity, runtime: { status: 'connected', scope }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, view: { viewKey, scope }, webView: null };
+    };
 
     const { session, setSnapshot } = createFakeSession(makeConnected('conn-1'));
     const view = render(<StudioShellProvider session={session}><App /></StudioShellProvider>);
@@ -434,12 +449,14 @@ describe('App reconnect recovery', () => {
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: null,
       webView: null,
     }));
     expect(view.queryByRole('textbox')).toBeNull();
 
     // Pending revocation followed by explicit signed-out clears latch so reconnection mounts cleanly.
-    act(() => setSnapshot({ ...makeConnected('conn-2'), pendingRevocation: true }));
+    act(() => setSnapshot({ ...makeConnected('conn-2'), pendingRevocation: true, revoked: true, view: null }));
     expect(view.queryByRole('textbox')).toBeNull();
     act(() => setSnapshot({
       identity: { status: 'signed-out' },
@@ -447,6 +464,8 @@ describe('App reconnect recovery', () => {
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: null,
       webView: null,
     }));
     expect(view.queryByRole('textbox')).toBeNull();
@@ -460,21 +479,14 @@ describe('App reconnect recovery', () => {
     const identity = {
       status: 'signed-in' as const, user: null, viewKey: 'alice', signal: new AbortController().signal,
     };
-    const makeConnected = (viewKey: string, bindingId = 'pc-a', sourceRevision = 3): NimiAppSessionSnapshot => ({
-      identity,
-      runtime: {
-        status: 'connected',
-        scope: {
+    const makeConnected = (viewKey: string, bindingId = 'pc-a', sourceRevision = 3): NimiAppSessionSnapshot => {
+      const scope = {
           client: { primary: { bindingId }, sourceRevision, storage: { readJson: async () => ({ value: { scheme: 'light' } }) } },
           signal: new AbortController().signal,
           viewKey,
-        } as unknown as StudioScope,
-      },
-      busy: 'none',
-      issue: null,
-      pendingRevocation: false,
-      webView: null,
-    });
+        } as unknown as StudioScope;
+      return { identity, runtime: { status: 'connected', scope }, busy: 'none', issue: null, pendingRevocation: false, revoked: false, view: { viewKey, scope }, webView: null };
+    };
 
     const first = makeConnected('conn-1');
     const { session, setSnapshot } = createFakeSession(first);
@@ -499,7 +511,7 @@ describe('App reconnect recovery', () => {
 
       // Android background suspend / transient peer close: webView is null so <nimi-shell> emits session-changed with retained: false.
       act(() => {
-        setSnapshot({ ...first, runtime: { status: 'disconnected' } });
+        setSnapshot({ ...first, view: null, runtime: { status: 'disconnected' } });
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
           detail: { scope: null, viewKey: null, retained: false, reason: 'session-changed' },
         }));
@@ -524,7 +536,7 @@ describe('App reconnect recovery', () => {
 
       // Explicit manual-disconnect still retires the mobile view.
       act(() => {
-        setSnapshot({ ...first, runtime: { status: 'disconnected', reason: 'manual-disconnect' } });
+        setSnapshot({ ...first, view: null, runtime: { status: 'disconnected', reason: 'manual-disconnect' } });
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {
           detail: { scope: null, viewKey: null, retained: false, reason: 'manual-disconnect' },
         }));
@@ -549,6 +561,7 @@ describe('App reconnect recovery', () => {
       act(() => {
         setSnapshot({
           ...first,
+          revoked: true, view: null,
           runtime: { status: 'unavailable' },
           issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
         });
@@ -566,6 +579,8 @@ describe('App reconnect recovery', () => {
           busy: 'none',
           issue: null,
           pendingRevocation: false,
+          revoked: false,
+          view: null,
           webView: null,
         });
         shell.dispatchEvent(new CustomEvent('nimi:scope-change', {

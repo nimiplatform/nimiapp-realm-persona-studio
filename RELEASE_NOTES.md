@@ -1,3 +1,7 @@
+## 0.1.10
+
+- Character Studio checks the active workspace when you return. Signing out or switching accounts retires the previous session.
+
 ## 0.1.9
 
 - You can leave a character unnamed and return to the same world, visibility and portrait choices when you reopen the draft.
