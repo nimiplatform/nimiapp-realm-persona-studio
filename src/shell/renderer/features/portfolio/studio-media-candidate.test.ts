@@ -504,3 +504,13 @@ describe('Studio media candidate Nimi AI consumption', () => {
     expect(imageGenerate.mock.calls.at(-1)?.[0]).not.toHaveProperty('size');
   });
 });
+
+it('pins the exact voice revision selected for a saved audition to the SDK submission', async () => {
+  const submit = vi.fn().mockRejectedValue(new Error('test rejection'));
+  const runners = createStudioMediaCandidateRunners({
+    client: { ai: { scenarioJobs: { submit } } } as unknown as Pick<NimiLocalAppClient, 'ai'>,
+  });
+  await runners.voice({ surfaceId: 'studio.review', capability: 'audio.synthesize', text: 'A fresh line.', presetVoiceId: 'speaker', expectedRevision: '1234' });
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(submit.mock.calls[0]![1].selection).toEqual({ slotId: 'voice', expectedRevision: '1234' });
+});

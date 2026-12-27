@@ -59,6 +59,7 @@ describe('Draft Box model', () => {
     expect(entries).toEqual([{
       id: 'creative:voice-1',
       kind: 'voice-demo',
+      voice: { url: undefined, script: undefined },
       destination: 'voice',
       status: 'needs-review',
       truthBoundary: 'candidate-only',
@@ -149,4 +150,25 @@ describe('Draft Box model', () => {
       actionPath: '/portfolio/persona-1/posts',
     });
   });
+});
+
+it('exposes a replay for the requested persona only, never using an artifact identifier as the script', () => {
+  const record = {
+    id: 'one', personaId: 'xu', sourceContentHash: 'hash', kind: 'voice-demo-candidate',
+    sourceKind: 'generated', reviewState: 'candidate-only', label: 'Sample',
+    createdAt: '2026-12-26T12:30:00Z', source: 'Runtime', publicTruth: false,
+    detail: 'A new line.', artifactIds: ['via-local-id'], previewUrl: 'blob:local',
+  } as const;
+  const samples = buildDraftBoxEntries({
+    personaId: 'xu', localSchedule: null, postDrafts: [],
+    creativeHistory: [
+      { ...record, artifactIds: [...record.artifactIds] },
+      { ...record, artifactIds: ['via-local-id'], detail: 'via-local-id', id: 'two' },
+      { ...record, artifactIds: ['other'], personaId: 'other' },
+    ],
+  });
+  expect(samples.map(item => item.voice)).toEqual([
+    { url: 'blob:local', script: 'A new line.' },
+    { url: 'blob:local', script: undefined },
+  ]);
 });

@@ -1,5 +1,5 @@
 import type { LocalPostDraftRecord } from './local-post-draft-store.js';
-import type { CreativeAssetHistoryRecord } from './creative-asset-history.js';
+import { voiceSampleScript, type CreativeAssetHistoryRecord } from './creative-asset-history.js';
 import { isLocalPostScheduleDue, type LocalPostScheduleRecord } from './local-post-schedule-store.js';
 
 export type DraftBoxEntryKind =
@@ -27,6 +27,7 @@ export type DraftBoxEntry = {
   source: string;
   createdAt: string;
   actionPath: string;
+  voice?: { url?: string; script?: string };
 };
 
 function entryKindForHistory(record: CreativeAssetHistoryRecord): DraftBoxEntryKind {
@@ -47,7 +48,7 @@ export function buildDraftBoxEntries(input: {
   localSchedule: LocalPostScheduleRecord | null;
   now?: Date;
 }): DraftBoxEntry[] {
-  const assetEntries = input.creativeHistory.map((record): DraftBoxEntry => ({
+  const assetEntries = input.creativeHistory.filter((item) => item.personaId === input.personaId).map((record): DraftBoxEntry => ({
     id: `creative:${record.id}`,
     kind: entryKindForHistory(record),
     destination: destinationForHistory(record),
@@ -55,6 +56,9 @@ export function buildDraftBoxEntries(input: {
     truthBoundary: 'candidate-only',
     title: record.label,
     detail: record.detail,
+    ...(record.kind === 'voice-demo-candidate' ? {
+      voice: { url: record.previewUrl, script: voiceSampleScript(record) },
+    } : {}),
     source: record.source,
     createdAt: record.createdAt,
     actionPath: `/portfolio/${input.personaId}/identity`,
@@ -74,7 +78,7 @@ export function buildDraftBoxEntries(input: {
       actionPath: `/portfolio/${input.personaId}/posts?draft=${encodeURIComponent(record.id)}`,
     }));
 
-  const scheduleEntry = input.localSchedule
+  const scheduleEntry = input.localSchedule?.personaId === input.personaId
     ? [{
       id: `schedule:${input.localSchedule.localKey}`,
       kind: 'scheduled-post' as const,

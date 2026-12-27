@@ -155,6 +155,7 @@ export function defaultReferenceImagePromptFromDraft(input: {
 }
 
 export function initialReferenceImagePromptFromDraft(input: {
+  visualSupplement?: string;
   originalDescription: string;
   description: string;
   displayName: string;
@@ -162,5 +163,6 @@ export function initialReferenceImagePromptFromDraft(input: {
   personaArchetype: string;
 }): string {
   const ownerDescription = input.originalDescription.trim();
-  return ownerDescription || defaultReferenceImagePromptFromDraft(input);
+  return [ownerDescription || defaultReferenceImagePromptFromDraft(input), input.visualSupplement?.trim()]
+    .filter(Boolean).join('\n');
 }

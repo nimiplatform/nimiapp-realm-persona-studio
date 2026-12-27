@@ -166,7 +166,6 @@ export function createStudioMediaCandidateRunners(
 } {
   const scenarioJobClientFactory = dependencies.createScenarioJobClient ?? createNimiLocalAppRuntimeScenarioJobClient;
   const imageScenarioJobs = scenarioJobClientFactory(dependencies.client.ai, { slotId: 'image' });
-  const voiceScenarioJobs = scenarioJobClientFactory(dependencies.client.ai, { slotId: 'voice' });
   const imageGenerate = dependencies.imageGenerate ?? runRuntimeImageGenerate;
   const speechSynthesize = dependencies.speechSynthesize ?? runRuntimeSpeechSynthesize;
 
@@ -193,6 +192,9 @@ export function createStudioMediaCandidateRunners(
       return projectImageResult(result, dependencies.client);
     },
     voice: async (input) => {
+      const voiceScenarioJobs = scenarioJobClientFactory(dependencies.client.ai, input.expectedRevision
+        ? { selection: { slotId: 'voice', expectedRevision: input.expectedRevision } }
+        : { slotId: 'voice' });
       const result = await speechSynthesize({
         runtime: { ai: voiceScenarioJobs },
         signal: dependencies.signal,

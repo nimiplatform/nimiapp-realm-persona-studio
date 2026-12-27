@@ -120,7 +120,7 @@ describe('reviewed media and voice candidate payloads', () => {
       payload: {
         surfaceId: 'realm-persona-studio.visual-image-candidate',
         capability: 'image.generate',
-        prompt: 'warm public portrait\nOwner notes: blue accent\nRealm Persona display name: Mira\nProfile description context: Public strategist bio',
+        prompt: 'warm public portrait\nOwner notes: blue accent',
         aspectRatio: '4:5',
       },
     });

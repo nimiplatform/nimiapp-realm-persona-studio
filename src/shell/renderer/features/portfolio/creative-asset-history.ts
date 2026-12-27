@@ -1,4 +1,5 @@
 import { type StudioScope } from '@renderer/app-shell/studio-scope.js';
+import { validVoiceChoice, type VoiceChoice } from './voice-choice.js';
 import { createAppUlid, isAppUlid } from '../../app-shell/app-ulid.js';
 import { getStudioProtectedJsonStorage, isStudioStorageNotFoundError, type StudioProtectedJsonStorage } from '../../app-shell/studio-storage.js';
 import type { StudioCopyKey } from '../../i18n/studio-copy.js';
@@ -38,6 +39,7 @@ export type CreativeAssetHistoryRecord = {
   source: string;
   publicTruth: false;
   detail: string;
+  voiceChoice?: VoiceChoice;
   originDraftKey?: string;
   previewUrl?: string;
   resourceId?: string;
@@ -77,6 +79,11 @@ export type CreativeAssetHistoryPersistResult =
 
 export const CREATIVE_ASSET_HISTORY_STORAGE_PATH = 'assets/creative-history.json';
 export const CREATIVE_ASSET_HISTORY_UPDATED_EVENT = 'rps:creative-asset-history-updated';
+export function voiceSampleScript(record: CreativeAssetHistoryRecord): string | undefined {
+  if (record.kind !== 'voice-demo-candidate' || record.detail === record.artifactIds?.join(', ')) return undefined;
+  return record.detail;
+}
+
 const HISTORY_LIMIT_PER_PERSONA = 20;
 const ISO_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -152,6 +159,7 @@ function normalizeRecord(value: unknown): CreativeAssetHistoryRecord | null {
     return null;
   }
 
+  if (value.voiceChoice !== undefined && (value.kind !== 'voice-demo-candidate' || !validVoiceChoice(value.voiceChoice))) return null;
   const previewUrl = isDisplayablePreviewUrl(value.previewUrl) ? value.previewUrl.trim() : undefined;
   const originDraftKey = isAppUlid(value.originDraftKey) ? value.originDraftKey.trim() : undefined;
   const resourceId = nonEmptyText(value.resourceId) || undefined;
@@ -172,6 +180,7 @@ function normalizeRecord(value: unknown): CreativeAssetHistoryRecord | null {
     source,
     publicTruth: false,
     detail,
+    ...(value.voiceChoice ? { voiceChoice: value.voiceChoice } : {}),
     ...(originDraftKey ? { originDraftKey } : {}),
     ...(previewUrl ? { previewUrl } : {}),
     ...(resourceId ? { resourceId } : {}),
@@ -239,6 +248,14 @@ async function resolveHistoryPreviews(scope: StudioScope, loaded: CreativeAssetH
     return record;
   }));
   return { ok: true, records, unavailableCount };
+}
+
+export async function readPersonaCandidate(scope: StudioScope, personaId: string, historyId: string) {
+  const loaded = await readStoredCreativeAssetHistory(scope);
+  if (!loaded.ok) throw new Error(loaded.failure);
+  const record = loaded.records.find((item) => item.personaId === personaId && item.id === historyId);
+  if (!record) throw new Error('Missing local candidate');
+  return record;
 }
 
 export async function loadAllLocalCreativeAssetHistory(scope: StudioScope,

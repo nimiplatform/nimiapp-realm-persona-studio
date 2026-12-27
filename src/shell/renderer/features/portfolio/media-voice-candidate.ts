@@ -39,6 +39,7 @@ export type AvatarPackageCandidateInput = VisualImageGenerationInput & {
 };
 
 export type VoiceDemoCandidateInput = {
+  expectedRevision?: string;
   scriptText: string;
   presetVoiceId: string;
 };
@@ -81,6 +82,7 @@ export type StudioImageCandidatePreview = {
 };
 
 export type StudioVoiceCandidatePreview = {
+  expectedRevision?: string;
   surfaceId: string;
   capability: 'audio.synthesize';
   text: string;
@@ -312,7 +314,7 @@ export function normalizeAvatarPackageTarget(value: string): AvatarPackageTarget
 
 export function buildReviewedVisualImageGenerationPayload(
   input: VisualImageGenerationInput,
-  persona: OwnerPortfolioPersonaDetail,
+  _persona: OwnerPortfolioPersonaDetail,
 ): VisualImageCandidateBuildResult<StudioImageCandidatePreview> {
   const normalized = normalizeVisualMediaCandidateInput(input);
   const aspectRatio = normalizeSingleLine(input.aspectRatio) || '1:1';
@@ -329,8 +331,6 @@ export function buildReviewedVisualImageGenerationPayload(
   const promptParts = [
     normalized.prompt,
     normalized.notes ? `Owner notes: ${normalized.notes}` : '',
-    persona.displayName.value ? `Realm Persona display name: ${persona.displayName.value}` : '',
-    persona.bio.value ? `Profile description context: ${persona.bio.value}` : '',
   ].filter(Boolean);
 
   return {
@@ -514,6 +514,7 @@ export function buildReviewedVoiceSynthesisPayload(
       capability: 'audio.synthesize',
       text: normalizeSingleLine(normalized.scriptText),
       presetVoiceId: normalized.presetVoiceId,
+      ...(input.expectedRevision ? { expectedRevision: input.expectedRevision } : {}),
     },
   };
 }

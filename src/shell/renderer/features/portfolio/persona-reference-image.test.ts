@@ -145,3 +145,11 @@ describe('persona reference image generation', () => {
     })).toBe('A night-shift archivist who protects forgotten stories.');
   });
 });
+
+it('carries the author’s explicit appearance into the editable initial reference prompt', () => {
+  expect(initialReferenceImagePromptFromDraft({
+    originalDescription: 'Ferry landing.', visualSupplement: 'Blue overalls.',
+    description: 'Public introduction', displayName: 'Xu', concept: 'Repairs tape decks.',
+    personaArchetype: 'CARING',
+  })).toBe('Ferry landing.\nBlue overalls.');
+});
