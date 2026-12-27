@@ -21,6 +21,7 @@ export type OwnerPortfolioPersona = {
   displayName: string;
   handle: string | null;
   coverUrl: string | null;
+  openingLine?: string;
   avatarUrl: string | null;
   ownerScope: PortfolioPersonaOwnerScope;
   source: PortfolioPersonaListSource;
@@ -194,6 +195,9 @@ export function normalizeOwnerPortfolioPersona(
     displayName,
     handle,
     coverUrl: readExternalAssetUri(core, 'profileCover'),
+    ...(persona.profile.interactionProfile.greeting?.trim()
+      ? { openingLine: persona.profile.interactionProfile.greeting.trim() }
+      : {}),
     avatarUrl: readExternalAssetUri(core, 'avatar')
       || readExternalAssetUri(core, 'referenceImage'),
     ownerScope: 'owner-created',

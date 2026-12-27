@@ -1,3 +1,4 @@
+import { buildPersonaCharacterReplaceInput, readPersonaSettings, replaceReviewedEdition, sameOwnerVersion } from './portfolio-settings-client.js';
 import { type StudioScope } from '@renderer/app-shell/studio-scope.js';
 import type {
   NimiLocalAppPersonaCharacter,
@@ -225,22 +226,13 @@ export async function selectReviewedPersonaAvatarUrl(scope: StudioScope,
       return { ok: false, source: REALM_PERSONA_AVATAR_SELECT_SOURCE, publicTruth: false,
         failure: 'contract-invalid', message: 'contract-invalid', submitted };
     }
-    if (latest.contentHash !== current.contentHash) {
+    if (!sameOwnerVersion(latest, current)) {
       return { ok: false, source: REALM_PERSONA_AVATAR_SELECT_SOURCE, publicTruth: false,
         failure: 'content-conflict', message: 'content-conflict', submitted };
     }
     const profile = withSelectedAvatarExternalRef(client.toProfileInput(latest.profile), submitted.avatarUrl);
-    if (!latest.lorebookDeclaration) throw new Error('Character lorebook declaration is required before replace.');
     scope.signal.throwIfAborted();
-    const replaced = await client.replace({
-      personaCharacterId: latest.id,
-      baseContentHash: latest.contentHash,
-      worldId: latest.worldId,
-      visibility: latest.visibility,
-      origin: latest.origin,
-      lorebookDeclaration: latest.lorebookDeclaration,
-      profile,
-    });
+    const replaced = await replaceReviewedEdition(client, buildPersonaCharacterReplaceInput(readPersonaSettings(latest), profile, latest.visibility));
     scope.signal.throwIfAborted();
     return normalizeRealmPersonaAvatarSelectResult(replaced, submitted);
   } catch (error) {

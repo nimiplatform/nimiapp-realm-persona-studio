@@ -118,6 +118,7 @@ describe('owner PersonaCharacter settings client', () => {
     expect(personaCharacter.replace).toHaveBeenCalledWith({
       personaCharacterId: 'persona-1',
       baseContentHash: persona.contentHash,
+      baseContentRevision: persona.contentRevision,
       worldId: persona.worldId,
       visibility: 'unlisted',
       origin: persona.origin,
@@ -178,6 +179,17 @@ describe('owner PersonaCharacter settings client', () => {
     expect(result.ok).toBe(true);
     expect(submitted.profile.identity).not.toHaveProperty('handle');
     expect(submitted.worldId).toBe(persona.worldId);
+  });
+
+  it('keeps the draft when an old client rejects the required revision and never retries', async () => {
+    personaCharacter.replace.mockRejectedValueOnce({ reasonCode: 'invalid-input' });
+    const draft = { visibility: 'unlisted' };
+    const result = await updateReviewedPersonaVisibility(studioTestScope, 'persona-1', draft, visibility);
+    expect(result).toMatchObject({ ok: false, failure: 'capability-unavailable', draft });
+    expect(personaCharacter.replace).toHaveBeenCalledOnce();
+    expect(personaCharacter.replace).toHaveBeenCalledWith(expect.objectContaining({
+      baseContentHash: persona.contentHash, baseContentRevision: persona.contentRevision,
+    }));
   });
 
   it('preserves sanitized content-conflict without upstream text', async () => {
@@ -265,6 +277,7 @@ it('replaces a reviewed declaration with the latest complete profile, preserving
   expect(result.ok).toBe(true);
   expect(personaCharacter.replace).toHaveBeenLastCalledWith(expect.objectContaining({
     baseContentHash: persona.contentHash,
+    baseContentRevision: persona.contentRevision,
     profile: profileInput(),
     lorebookDeclaration: { ...persona.lorebookDeclaration, speaking: ['Short sentences.', 'Dry humor.'] },
   }));

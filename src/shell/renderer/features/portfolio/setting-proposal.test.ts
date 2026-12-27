@@ -210,3 +210,11 @@ it('keeps edits made while AI was working and adopts only suggestions whose inpu
   expect(result.draft.greeting).toBe('My newer greeting.');
   expect(result.draft.speakingText).toBe('A warmer voice.');
 });
+
+it('requires a complete character declaration even when only the opening line changed', () => {
+  const base = { displayName: 'Mira', description: 'Bookseller', lorebookDeclaration: null };
+  const draft = createOwnerPersonaSettingsDraft(base);
+  expect(buildRealmOwnerPersonaSettingsUpdateInput({ ...draft, greeting: 'Hello' }, base)).toMatchObject({
+    ok: false, errors: ['character-writing-invalid'],
+  });
+});

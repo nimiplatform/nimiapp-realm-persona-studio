@@ -50,7 +50,9 @@ export type RealmOwnerPersonaSettings = OwnerPersonaSettingsSnapshot & {
   profile: RealmPersonaCharacterDto['profile'];
   persona: RealmPersonaCharacterDto;
 };
-type RealmOwnerPersonaSettingsUpdateInput = NimiLocalAppPersonaCharacterReplaceInput;
+type RealmOwnerPersonaSettingsUpdateInput = NimiLocalAppPersonaCharacterReplaceInput & {
+  readonly baseContentRevision: number;
+};
 export const REALM_PERSONA_VISIBILITY_SOURCE = 'Nimi App Access realm.personaCharacter.replace';
 export const PERSONA_VISIBILITY_VALUES = ['private', 'unlisted', 'public'] as const;
 
@@ -217,25 +219,60 @@ export function mergeOwnerSettingsProfile(
   return next as NimiLocalAppPersonaCharacterProfileInput;
 }
 
+export function validOwnerVersion(hash: string, revision: number) {
+  return typeof hash === 'string' && /^[a-f0-9]{64}$/.test(hash) && Number.isSafeInteger(revision) && revision >= 0;
+}
+
+export function ownerConditions(persona: RealmPersonaCharacterDto) {
+  if (!validOwnerVersion(persona.contentHash, persona.contentRevision)) {
+    throw Object.assign(new Error('Review the current owner version first.'), { reasonCode: 'content-conflict' });
+  }
+  return { baseContentHash: persona.contentHash, baseContentRevision: persona.contentRevision };
+}
+
+export function sameOwnerVersion(latest: RealmPersonaCharacterDto, expected: RealmPersonaCharacterDto) {
+  return validOwnerVersion(expected.contentHash, expected.contentRevision) && latest.id === expected.id && latest.worldId === expected.worldId && latest.contentHash === expected.contentHash &&
+    latest.contentRevision === expected.contentRevision && latest.sourceHash === expected.sourceHash && latest.visibility === expected.visibility;
+}
+
 export function buildPersonaCharacterReplaceInput(
   current: RealmOwnerPersonaSettings,
   profile: NimiLocalAppPersonaCharacterProfileInput,
   visibility: NimiLocalAppPersonaCharacterWritableVisibility,
   reviewedWorldId?: string,
   declaration = current.persona.lorebookDeclaration,
-): NimiLocalAppPersonaCharacterReplaceInput {
+): RealmOwnerPersonaSettingsUpdateInput {
   if (!declaration) {
     throw new Error('Character lorebook declaration is required before replace.');
   }
+  if (current.persona.id !== current.id || current.persona.contentHash !== current.contentHash) {
+    throw Object.assign(new Error('Review the current owner version first.'), { reasonCode: 'content-conflict' });
+  }
   return {
-    personaCharacterId: current.id,
-    baseContentHash: current.contentHash,
+    personaCharacterId: current.persona.id,
+    ...ownerConditions(current.persona),
     worldId: reviewedWorldId || current.homeWorldId,
     visibility,
     origin: current.origin,
     lorebookDeclaration: declaration,
     profile,
   };
+}
+
+// The older SDK rejects baseContentRevision locally as an unknown field.
+// Never drop that condition or retry a full replacement on the old contract.
+export async function replaceReviewedEdition(
+  client: ReturnType<typeof getStudioClient>['realm']['personaCharacter'],
+  input: RealmOwnerPersonaSettingsUpdateInput,
+) {
+  try {
+    return await client.replace(input);
+  } catch (error) {
+    if (!('getReadiness' in client) && personaCharacterFailureReason(error) === 'invalid-input') {
+      throw Object.assign(new Error('Update the app to save a versioned edition.'), { reasonCode: 'capability-unavailable' });
+    }
+    throw error;
+  }
 }
 
 function isPersonaVisibilityValue(value: string): value is PersonaVisibilityValue {
@@ -301,23 +338,14 @@ export async function updateReviewedPersonaVisibility(scope: StudioScope,
   try {
     const client = getStudioClient(scope).realm.personaCharacter;
     const latest = await client.getOwned(personaId);
-    if (latest.contentHash !== current.persona.contentHash) {
+    if (!sameOwnerVersion(latest, current.persona)) {
       return { ok: false, source: REALM_PERSONA_VISIBILITY_SOURCE, lifecycleTruth: false,
         failure: 'content-conflict', message: 'content-conflict', submitted: built.input, draft };
     }
     const profile = client.toProfileInput(latest.profile);
-    if (!latest.lorebookDeclaration) throw new Error('Character lorebook declaration is required before replace.');
-    const submitted: NimiLocalAppPersonaCharacterReplaceInput = {
-      personaCharacterId: personaId,
-      baseContentHash: latest.contentHash,
-      worldId: latest.worldId,
-      visibility: built.input.visibility,
-      origin: latest.origin,
-      lorebookDeclaration: latest.lorebookDeclaration,
-      profile,
-    };
+    const submitted = buildPersonaCharacterReplaceInput(readPersonaSettings(latest), profile, built.input.visibility);
     scope.signal.throwIfAborted();
-    const replaced = await client.replace(submitted);
+    const replaced = await replaceReviewedEdition(client, submitted);
     scope.signal.throwIfAborted();
     return {
       ok: true,
@@ -446,11 +474,11 @@ export async function updateReviewedOwnerPersonaSettings(scope: StudioScope,
       draft,
     };
   }
-  let submitted: NimiLocalAppPersonaCharacterReplaceInput | null = null;
+  let submitted: RealmOwnerPersonaSettingsUpdateInput | null = null;
   try {
     const client = getStudioClient(scope).realm.personaCharacter;
     const latest = await client.getOwned(personaId);
-    if (latest.contentHash !== current.contentHash) {
+    if (latest.contentHash !== current.contentHash || !sameOwnerVersion(latest, current.persona)) {
       return { ok: false, source: OWNER_SETTINGS_SAVE_SOURCE, truthWrite: false,
         failure: 'content-conflict', message: 'content-conflict', submitted: null, draft };
     }
@@ -464,7 +492,7 @@ export async function updateReviewedOwnerPersonaSettings(scope: StudioScope,
       built.preview.submitted.lorebookDeclaration ?? latest.lorebookDeclaration,
     );
     scope.signal.throwIfAborted();
-    const replaced = await client.replace(submitted);
+    const replaced = await replaceReviewedEdition(client, submitted);
     scope.signal.throwIfAborted();
     return {
       ok: true,

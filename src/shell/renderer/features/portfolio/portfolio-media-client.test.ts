@@ -51,6 +51,7 @@ describe('owner portfolio media client', () => {
     expect(personaCharacter.replace).toHaveBeenCalledWith(expect.objectContaining({
       personaCharacterId: personaFixture.id,
       baseContentHash: personaFixture.contentHash,
+      baseContentRevision: personaFixture.contentRevision,
     }));
   });
 

@@ -243,6 +243,7 @@ export function buildRealmOwnerPersonaSettingsUpdateInput(
   }
   const savedWriting = characterWritingFromDeclaration(current.lorebookDeclaration);
   if (
+    !current.lorebookDeclaration ||
     (Object.keys(savedWriting) as Array<keyof CharacterWriting>).some(
       (key) => normalized[key] !== savedWriting[key],
     )
