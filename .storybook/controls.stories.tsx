@@ -1,3 +1,6 @@
+import { OpeningWorkshop } from '../src/shell/renderer/features/persona-workshop/opening-workshop.js';
+import { ReviewChecks } from '../src/shell/renderer/features/portfolio/create-realm-persona-workspace/review-checks.js';
+
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { CharacterWritingFields } from '../src/shell/renderer/features/persona-workshop/character-writing-fields.js';
@@ -19,3 +22,19 @@ export const WritingDraft: Story = { render: () => <Writing /> };
 export const WritingInvalid: Story = { render: () => <Writing invalid /> };
 export const VoiceLoading: Story = { render: () => <StudioVoiceSelector value="" onChange={() => {}} catalogue={{ voices: [], loading: true, unavailable: false, refresh: () => {} }} /> };
 export const VoiceUnavailable: Story = { render: () => <StudioVoiceSelector value="" onChange={() => {}} catalogue={{ voices: [], loading: false, unavailable: true, refresh: () => {} }} /> };
+
+export const OpeningExercise: Story = {
+  render: () => <OpeningWorkshop context={{
+    name: 'Mira', introduction: 'A bookseller.', greeting: 'One more page?', identity: 'Night shift bookseller.',
+    behavior: 'Listen first.', speaking: 'Short sentences.', boundaries: 'Never pry.',
+  }} onAdopt={() => {}} />,
+};
+export const MissingFields: Story = {
+  render: () => <ReviewChecks errors={{
+    handle: { kind: 'handle-unavailable', field: 'handle' },
+    ruleText: { kind: 'rule-text-missing', field: 'ruleText' },
+  }} worldsLoading={false} worldsUnavailable={false} checking={false} onGo={() => {}} />,
+};
+export const ReadyToCreate: Story = {
+  render: () => <ReviewChecks errors={{}} worldsLoading={false} worldsUnavailable={false} checking={false} onGo={() => {}} />,
+};

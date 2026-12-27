@@ -9,24 +9,27 @@ import { PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA, PERSONA_WORKSPACE_VISUAL_FIXTURE
 import { configureSettingsFixture } from './settings-fixture.js';
 
 // Presentation fixtures only. No protected bridge, account, AI execution, or Realm write is substituted.
-function StudioPage({ path, settingsUnavailable = false }: { path: string; settingsUnavailable?: boolean }) {
+function StudioPage({ path, settingsUnavailable = false, empty = false }: { path: string; empty?: boolean; settingsUnavailable?: boolean }) {
   configureSettingsFixture(settingsUnavailable);
   const [router] = useState(() => createMemoryRouter([{
     path: '*',
-    element: <PersonaVisualPreviewProvider details={PERSONA_WORKSPACE_VISUAL_FIXTURE_DETAILS} visualData={PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA}><PreviewShell /></PersonaVisualPreviewProvider>,
+    element: <PersonaVisualPreviewProvider details={PERSONA_WORKSPACE_VISUAL_FIXTURE_DETAILS} visualData={PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA}><PreviewShell empty={empty} /></PersonaVisualPreviewProvider>,
   }], { initialEntries: [path] }));
   return <QueryClientProvider client={studioQueryClient}><RouterProvider router={router} /></QueryClientProvider>;
 }
-const meta = { title: 'Studio/Pages', component: StudioPage, render: (args) => <StudioPage key={args.path + String(args.settingsUnavailable)} {...args} /> } satisfies Meta<typeof StudioPage>;
+const meta = { title: 'Studio/Pages', component: StudioPage, render: (args) => <StudioPage key={args.path + String(args.settingsUnavailable) + String(args.empty)} {...args} /> } satisfies Meta<typeof StudioPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const Portfolio: Story = { args: { path: '/portfolio' } };
+export const FirstPersona: Story = { args: { path: '/portfolio', empty: true } };
+export const FromIdea: Story = { args: { path: '/portfolio/create?idea=bookshop', empty: true } };
 export const Create: Story = { args: { path: '/portfolio/create' } };
 export const ReferenceSources: Story = { args: { path: '/preview/create-reference-sources' } };
 export const Overview: Story = { args: { path: '/portfolio/visual-xiaomi' } };
 export const Settings: Story = { args: { path: '/portfolio/visual-xiaomi/settings' } };
 export const SettingsUnavailable: Story = { args: { path: '/portfolio/visual-xiaomi/settings', settingsUnavailable: true } };
 export const Identity: Story = { args: { path: '/portfolio/visual-xiaomi/identity' } };
+export const Publication: Story = { args: { path: '/portfolio/visual-xiaomi/publication' } };
 export const Posts: Story = { args: { path: '/portfolio/visual-xiaomi/posts' } };
 export const ContentManagement: Story = { args: { path: '/portfolio/visual-xiaomi/posts/manage' } };
 export const AssetsUnavailable: Story = { args: { path: '/assets' } };

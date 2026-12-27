@@ -1,4 +1,5 @@
 import { useRef, useState, type ComponentType } from 'react';
+import { useStudioI18n } from './i18n/use-studio-i18n.js';
 import { StudioNavigationGuardProvider } from './app-shell/studio-navigation-guard.js';
 import {
   AmbientBackground,
@@ -24,6 +25,9 @@ import {
   PERSONA_WORKSPACE_VISUAL_FIXTURE_DETAILS,
   PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST,
 } from './features/persona-detail/persona-workspace.visual-fixture.js';
+import { PersonaShell } from './features/persona-detail/persona-shell.js';
+import { PublicationCard } from './features/persona-publication/publication-preview.js';
+import './features/persona-publication/publication.css';
 import { PersonaOverviewPage } from './features/persona-overview/persona-overview-page.js';
 import { PersonaIdentityPage } from './features/persona-identity/persona-identity-page.js';
 import { PersonaPostsPage } from './features/persona-posts/persona-posts-page.js';
@@ -56,7 +60,7 @@ import './styles.css';
 const previewI18n = ensureStudioI18nInitialized();
 void previewI18n.changeLanguage('zh');
 
-function useSeedPreviewSettingsCaches() {
+function useSeedPreviewSettingsCaches(empty: boolean) {
   const seeded = useRef(false);
   if (seeded.current) {
     return;
@@ -71,7 +75,7 @@ function useSeedPreviewSettingsCaches() {
   // fixture personas; world banners stay empty so cards fall back to persona data.
   studioQueryClient.setQueryDefaults(ownerPortfolioListQueryKey(), { staleTime: Infinity, retry: false });
   studioQueryClient.setQueryDefaults(['realm-world-core', 'portfolio-card-banners'], { staleTime: Infinity, retry: false });
-  studioQueryClient.setQueryData(ownerPortfolioListQueryKey(), PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST);
+  studioQueryClient.setQueryData(ownerPortfolioListQueryKey(), empty ? [] : PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST);
   studioQueryClient.setQueryData(['realm-world-core', 'portfolio-card-banners'], []);
   const previewWorlds = [...new Set(PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST.map((persona) => persona.worldName).filter(Boolean))]
     .map((worldName) => ({ id: worldName as string, name: worldName as string, identityName: worldName as string }));
@@ -109,6 +113,37 @@ function PreviewPersonaPage({ page: Page }: { page: ComponentType }) {
     return <Navigate to="/portfolio/visual-xiaomi" replace />;
   }
   return <Page />;
+}
+
+// Visual fixtures only. Exercise the same presentation with no simulated
+// Runtime, publication response or local storage operation.
+function PreviewPublication() {
+  const { t } = useStudioI18n();
+  const { personaId = 'visual-xiaomi' } = useParams();
+  const [active, setActive] = useState({ avatar: true, cover: true, voice: true });
+  const media = PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA[personaId]?.candidates ?? [];
+  return <PersonaShell personaId={personaId} current="publication">
+    {persona => <div className="rps-publication">
+      <h2>{t('release.title')}</h2>
+      <div className="rps-release-grid">
+        <PublicationCard name={persona.displayName.value ?? ''} handle={persona.handle.value} world={persona.world.value ?? ''}
+          summary={persona.bio.value} greeting={persona.greeting.value}
+          avatar={active.avatar ? persona.avatarUrl : null} cover={active.cover ? persona.profileCoverUrl.value : null}
+          voice={active.voice ? media.find(m => m.kind === 'voice')?.previewUrl : undefined}/>
+        <div className="rps-release-column">
+          <section className="rps-public-section">
+            <h3>{t('release.media')}</h3>
+            {([['avatar','release.role.avatar'], ['cover','release.role.profileCover'], ['voice','release.role.voiceSample']] as const)
+              .map(([kind, label]) => <div key={kind} className="rps-media-choice">
+                <label><input type="checkbox" checked={active[kind]} onChange={() => setActive({ ...active, [kind]: !active[kind] })} />
+                  {t(label)}</label>
+              </div>)}
+            <small>{t('workshop.preview.development')}</small>
+          </section>
+        </div>
+      </div>
+    </div>}
+  </PersonaShell>;
 }
 
 function PreviewCreateReferenceSources() {
@@ -326,9 +361,10 @@ function PreviewCreateDescribe() {
   return <CreateRealmPersonaWorkspace />;
 }
 
-export function PreviewShell() {
+export function PreviewShell({ empty = false }: { empty?: boolean }) {
+  const { t } = useStudioI18n();
   const [collapsed, setCollapsed] = useState(false);
-  useSeedPreviewSettingsCaches();
+  useSeedPreviewSettingsCaches(empty);
   return (
     <StudioNavigationGuardProvider>
     <AmbientBackground variant="mesh" className="ras-shell">
@@ -336,16 +372,17 @@ export function PreviewShell() {
         <StudioSidebar
           collapsed={collapsed}
           onCollapsedChange={setCollapsed}
-          visualFixturePersonas={PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST}
+          visualFixturePersonas={empty ? [] : PERSONA_WORKSPACE_VISUAL_FIXTURE_LIST}
         />
         <main className="ras-main">
-          <div className="ras-preview-banner" role="note">{translateStudioCopy('workshop.preview.development')}</div>
+          <div className="ras-preview-banner" role="note">{t('workshop.preview.development')}</div>
           <Routes>
             <Route path="/portfolio" element={<PersonaListPage />} />
             <Route path="/portfolio/create" element={<PreviewCreateDescribe />} />
             <Route path="/portfolio/:personaId" element={<PreviewPersonaPage page={PersonaOverviewPage} />} />
             <Route path="/portfolio/:personaId/settings" element={<PreviewPersonaPage page={PersonaSettingsPage} />} />
             <Route path="/portfolio/:personaId/identity" element={<PreviewPersonaPage page={PersonaIdentityPage} />} />
+            <Route path="/portfolio/:personaId/publication" element={<PreviewPersonaPage page={PreviewPublication} />} />
             <Route path="/portfolio/:personaId/posts" element={<PreviewPersonaPage page={PersonaPostsPage} />} />
             <Route path="/portfolio/:personaId/posts/manage" element={<PreviewPersonaPage page={PersonaContentManagementPage} />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />

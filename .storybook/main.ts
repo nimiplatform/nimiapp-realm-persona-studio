@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 const config: StorybookConfig = {
   stories: ['./*.stories.tsx'],
-  framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: false } } },
+  framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: '.storybook/vite.config.ts' } } },
   core: { disableTelemetry: true },
   async viteFinal(config) {
     return {
