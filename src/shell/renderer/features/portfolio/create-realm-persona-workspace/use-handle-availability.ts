@@ -1,29 +1,30 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { NormalizedRealmPersonaHandleAvailability } from '../create-persona-draft.js';
-import {
-  checkCreateRealmPersonaHandleAvailability,
-  type RealmPersonaHandleAvailabilityResult,
-} from '../portfolio-client.js';
+import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { checkCreateRealmPersonaHandleAvailability } from '../portfolio-client.js';
 
-/**
- * Polls owner-portfolio handle availability for the current normalized handle.
- * The query is disabled for an empty handle; the badge keeps its pending tone.
- */
-export function useHandleAvailability(normalizedHandle: string): {
-  query: {
-    isFetching: boolean;
-    isError: boolean;
-    data?: RealmPersonaHandleAvailabilityResult;
-  };
-  availability: NormalizedRealmPersonaHandleAvailability | null;
-} {
+// Each check reads the complete owner portfolio. Never use the previous
+// handle's result while the owner types or during a failed refresh.
+export function useHandleAvailability(normalizedHandle: string) {
   const scope = useStudioScope();
-  const query = useQuery<RealmPersonaHandleAvailabilityResult>({
+  const [settled, setSettled] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(normalizedHandle), 350);
+    return () => window.clearTimeout(timer);
+  }, [normalizedHandle]);
+  const enabled = Boolean(normalizedHandle) && normalizedHandle === settled;
+  const query = useQuery({
     queryKey: ['realm-persona-studio', 'create-persona-handle-availability', normalizedHandle],
     queryFn: () => checkCreateRealmPersonaHandleAvailability(scope, normalizedHandle),
-    enabled: normalizedHandle.length > 0,
+    enabled,
   });
-  const availability = query.data?.ok ? query.data.availability : null;
-  return { query, availability };
+  return {
+    query: {
+      isFetching: query.isFetching || Boolean(normalizedHandle && !enabled),
+      isError: query.isError || query.data?.ok === false,
+      data: query.data,
+      retry: () => void query.refetch(),
+    },
+    availability: enabled && !query.isFetching && !query.isError && query.data?.ok ? query.data.availability : null,
+  };
 }

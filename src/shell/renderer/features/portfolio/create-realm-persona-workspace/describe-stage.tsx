@@ -1,3 +1,4 @@
+import { IdeaStarters } from '../../persona-workshop/idea-starters.js';
 import { StudioModelRecovery } from '../studio-model-recovery.js';
 import { useId, useState } from 'react';
 import {
@@ -6,9 +7,9 @@ import {
   InlineAlert,
   TextareaField,
 } from '@nimiplatform/kit/ui';
-import { ArrowRight, BookOpen, Compass, Radio, Check, ChevronDown, Dices, MessageCircle, Pencil, ScanFace, Shield, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Dices, MessageCircle, Pencil, ScanFace, Shield, Sparkles } from 'lucide-react';
 import type {
-  NormalizedCreateRealmPersonaDraft,
+  CreateRealmPersonaDraftInput,
 } from '../create-persona-draft.js';
 import type { PersonaSeedGenerationResult } from '../persona-seed-generator.js';
 import { useStudioI18n } from '../../../i18n/use-studio-i18n.js';
@@ -17,8 +18,8 @@ import { translateCreateFlowFailure } from './create-flow-copy.js';
 import type { SupplementKey } from './types.js';
 
 export function DescribeStage({
-  originalDescription,
-  normalizedDraft,
+  draft,
+  hasSuggestions = false,
   seedResult,
   isGeneratingSeed,
   descriptionNeedsModel,
@@ -26,10 +27,11 @@ export function DescribeStage({
   updateDraft,
   onRunSeedGeneration,
   onRunDescriptionReroll,
+  onCancel,
   onSkipSeed,
 }: {
-  originalDescription: string;
-  normalizedDraft: NormalizedCreateRealmPersonaDraft;
+  draft: CreateRealmPersonaDraftInput;
+  hasSuggestions?: boolean;
   seedResult: PersonaSeedGenerationResult | null;
   isGeneratingSeed: boolean;
   descriptionNeedsModel: boolean;
@@ -37,15 +39,17 @@ export function DescribeStage({
   updateDraft: (patch: Partial<Record<SupplementKey | 'originalDescription', string>>) => void;
   onRunSeedGeneration: () => void;
   onRunDescriptionReroll: () => void;
+  onCancel: () => void;
   onSkipSeed: () => void;
 }) {
   const { t } = useStudioI18n();
   const id = useId();
+  const { originalDescription } = draft;
   const busy = isGeneratingSeed || isGeneratingDescription;
   const [expandedSupplements, setExpandedSupplements] = useState<Record<SupplementKey, boolean>>({
-    speechSupplement: Boolean(normalizedDraft.speechSupplement),
-    boundarySupplement: Boolean(normalizedDraft.boundarySupplement),
-    visualSupplement: Boolean(normalizedDraft.visualSupplement),
+    speechSupplement: Boolean(draft.speechSupplement?.trim()),
+    boundarySupplement: Boolean(draft.boundarySupplement?.trim()),
+    visualSupplement: Boolean(draft.visualSupplement?.trim()),
   });
 
   const supplementButtons: Array<{ key: SupplementKey; labelKey: StudioCopyKey }> = [
@@ -65,23 +69,17 @@ export function DescribeStage({
     <section className="ras-create-studio" aria-labelledby={`${id}-heading`}>
       <div className="ras-create-studio__intro">
         <span className="ras-workshop-eyebrow">{t('workshop.eyebrow')}</span>
-        <h2 id={`${id}-heading`}>{t('workshop.idea.title')}</h2>
+        <h1 id={`${id}-heading`}>{t('workshop.idea.title')}</h1>
         <p>{t('workshop.idea.description')}</p>
       </div>
 
       <ol className="ras-creation-journey" aria-label={t('create.title')}>
         {(['step1', 'step2', 'step3'] as const).map((step, index) => <li key={step} aria-current={index === 0 ? 'step' : undefined}><span>{String(index + 1).padStart(2, '0')}</span>{t(`workshop.idea.${step}`)}</li>)}
       </ol>
-      {!originalDescription.trim() && !busy ? <div className="ras-idea-starters">
-        <p>{t('workshop.idea.inspiration')}</p>
-        <div>{([{ key: 'bookshop', Icon: BookOpen }, { key: 'explorer', Icon: Compass }, { key: 'radio', Icon: Radio }] as const).map(({ key, Icon }) => (
-          <button type="button" key={key} onClick={() => updateDraft({ originalDescription: t(`workshop.idea.starter.${key}Text`) })}>
-            <Icon size={19} strokeWidth={1.6} aria-hidden="true" /><span>{t(`workshop.idea.starter.${key}`)}</span><ArrowRight size={15} aria-hidden="true" />
-          </button>
-        ))}</div>
-      </div> : null}
+      {!originalDescription.trim() && !busy && <IdeaStarters onChoose={(key) =>
+        updateDraft({ originalDescription: t(`workshop.idea.starter.${key}Text`) })} />}
       <div className="ras-create-describe-card">
-        {isGeneratingSeed ? <div className="ras-creation-progress" role="status"><Sparkles size={18} aria-hidden="true" /><div><strong>{t('workshop.idea.busy')}</strong><p>{t('workshop.idea.busyHint')}</p></div></div> : null}
+
         <div className="ras-create-describe-card__body">
           <div className="ras-create-composer">
             <div className="ras-create-describe-field-label">
@@ -130,22 +128,22 @@ export function DescribeStage({
                     >
                       <Icon size={18} aria-hidden="true" />
                       <span>{t(labelKey)}</span>
-                      {normalizedDraft[key].trim() ? <Check size={14} className="ras-create-direction__check" aria-hidden="true" /> : null}
+                      {draft[key]?.trim() ? <Check size={14} className="ras-create-direction__check" aria-hidden="true" /> : null}
                       <ChevronDown size={15} className="ras-create-direction__chevron" aria-hidden="true" />
                     </button>
                     <div id={`${id}-${key}`} hidden={!expanded} className="ras-create-direction__field">
-                      <FieldShell label={t(supplementLabels[key].labelKey)}>
+                      <FieldShell label={<label htmlFor={`${id}-${key}-input`}>{t(supplementLabels[key].labelKey)}</label>}>
                         <TextareaField
                           id={`${id}-${key}-input`}
                           rows={3}
                           readOnly={busy}
-                          value={normalizedDraft[key]}
+                          value={draft[key] || ''}
                           placeholder={t(supplementLabels[key].placeholderKey)}
                           onChange={(event) => updateDraft({ [key]: event.currentTarget.value })}
                         />
                       </FieldShell>
                     </div>
-                    {!expanded && normalizedDraft[key].trim() ? <p className="ras-create-direction__hint">{normalizedDraft[key]}</p> : null}
+                    {!expanded && draft[key]?.trim() ? <p className="ras-create-direction__hint">{draft[key]}</p> : null}
                   </div>
                 );
               })}
@@ -173,18 +171,19 @@ export function DescribeStage({
 
         <div className="ras-create-describe-divider" aria-hidden="true" />
         <footer className="ras-create-describe-actions">
-          <p className="ras-create-describe-actions__helper">{t('create.aiButton.helper')}</p>
+          {busy ? <p className="ras-create-describe-actions__helper" role="status">
+            {t('workshop.idea.wait')}
+          </p> : <p className="ras-create-describe-actions__helper">{hasSuggestions ? t('workshop.idea.keepOwner') : t('create.aiButton.helper')}</p>}
           <div className="ras-create-describe-actions__buttons">
-            <Button
+            {busy ? <Button tone="secondary" onClick={onCancel}>{t('workshop.idea.stop')}</Button> : <Button
               tone="ghost"
               size="md"
               className="ras-create-manual-button"
-              disabled={busy}
               leadingIcon={<Pencil size={18} aria-hidden="true" />}
               onClick={onSkipSeed}
             >
-              {t('create.manualButton.label')}
-            </Button>
+              {hasSuggestions ? t('workshop.idea.resume') : t('create.manualButton.label')}
+            </Button>}
             <Button
               tone="primary"
               size="lg"
@@ -194,7 +193,7 @@ export function DescribeStage({
               leadingIcon={isGeneratingSeed ? undefined : <Sparkles size={18} aria-hidden="true" />}
               onClick={onRunSeedGeneration}
             >
-              {isGeneratingSeed ? t('create.aiButton.generating') : t('create.aiButton.label')}
+              {isGeneratingSeed ? t('create.aiButton.generating') : hasSuggestions ? t('workshop.idea.reroll') : t('create.aiButton.label')}
             </Button>
           </div>
         </footer>

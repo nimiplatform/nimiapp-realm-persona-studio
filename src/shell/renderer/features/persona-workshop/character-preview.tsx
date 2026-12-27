@@ -58,7 +58,7 @@ export function CharacterPreview({
             {greeting || t('workshop.preview.greetingEmpty')}
           </blockquote>
         </div>
-        {identity ? (
+        {identity && identity.trim() !== description.trim() ? (
           <div className="ras-character-preview__identity">
             <span className="ras-character-preview__label">{t('workshop.preview.character')}</span>
             <p>{identity}</p>

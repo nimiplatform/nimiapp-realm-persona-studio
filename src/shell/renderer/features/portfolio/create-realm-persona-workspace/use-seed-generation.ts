@@ -1,5 +1,5 @@
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
-import { useEffect, useRef, useState } from 'react';
+import { useWritingRequest } from '../use-writing-request.js';
+import { useEffect, useState } from 'react';
 import { nimiToast } from '@nimiplatform/kit/ui';
 import {
   normalizeCreateRealmPersonaDraft,
@@ -46,20 +46,10 @@ export function useSeedGeneration({
   locale: StudioLocale;
   actions: SeedActions;
   flushDraft: () => Promise<boolean>;
-}): { isGeneratingSeed: boolean; runSeedGeneration: () => Promise<void> } {
-  const appScope = useStudioScope();
-  const [isGeneratingSeed, setIsGeneratingSeed] = useState(false);
-  const scope = useRef({ key: draftKey, mounted: true });
-  // Returning to the same key starts a new editing scope; old requests stay stale.
-  if (scope.current.key !== draftKey) scope.current = { key: draftKey, mounted: true };
-  useEffect(() => { scope.current.mounted = true; return () => { scope.current.mounted = false; }; }, []);
-  useEffect(() => { setIsGeneratingSeed(false); }, [draftKey]);
-
+}) {
+  const request = useWritingRequest(draftKey);
   async function runSeedGeneration() {
-    if (isGeneratingSeed) return;
-    const requestScope = scope.current;
     const seedDescription = normalizeCreateRealmPersonaDraft(draft).originalDescription;
-    setIsGeneratingSeed(true);
     const supplements: PersonaSeedPromptSupplements = {
       speechSupplement: normalizedDraft.speechSupplement,
       boundarySupplement: normalizedDraft.boundarySupplement,
@@ -70,25 +60,21 @@ export function useSeedGeneration({
         ...(normalizedDraft.personaTraits.length ? { personaTraits: normalizedDraft.personaTraits } : {}),
       },
     };
-    try {
-      // Preserve the owner's input before a long model call can outlive this connection.
-      if (!await flushDraft() || appScope.signal.aborted || !scope.current.mounted || scope.current !== requestScope) return;
+    await request.run(async (appScope) => {
+      if (!await flushDraft() || appScope.signal.aborted) return;
       actions.prepareSeedRun();
       const result = await generatePersonaSeedFromDescription(appScope, seedDescription, undefined, supplements, { locale });
-      if (!scope.current.mounted || scope.current !== requestScope) return;
+      if (appScope.signal.aborted) return;
       if (result.ok) {
         actions.setStageReviewViaSeed(result, seedDescription);
       } else {
         actions.setSeedResult(result);
         logCreateFlowFailure('create-flow.seed-generation', result.cause);
-
       }
-    } finally {
-      if (scope.current.mounted && scope.current === requestScope) setIsGeneratingSeed(false);
-    }
+    });
   }
 
-  return { isGeneratingSeed, runSeedGeneration };
+  return { isGeneratingSeed: request.busy, runSeedGeneration, cancelSeed: request.cancel };
 }
 
 // @nimi-authority: rule.realm-persona-studio.create-flow.r015
@@ -112,23 +98,16 @@ export function useDescriptionReroll({
   isGeneratingSeed: boolean;
   updateDraft: (patch: { originalDescription: string }) => void;
   flushDraft: () => Promise<boolean>;
-}): { descriptionNeedsModel: boolean; isGeneratingDescription: boolean; runDescriptionReroll: () => Promise<void> } {
-  const appScope = useStudioScope();
+}) {
+  const request = useWritingRequest(draftKey);
   const [descriptionNeedsModel, setDescriptionNeedsModel] = useState(false);
-  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
-  const scope = useRef({ key: draftKey, mounted: true });
-  // Returning to the same key starts a new editing scope; old requests stay stale.
-  if (scope.current.key !== draftKey) scope.current = { key: draftKey, mounted: true };
-  useEffect(() => { scope.current.mounted = true; return () => { scope.current.mounted = false; }; }, []);
-  useEffect(() => { setIsGeneratingDescription(false); setDescriptionNeedsModel(false); }, [draftKey]);
+  useEffect(() => { setDescriptionNeedsModel(false); }, [draftKey]);
 
   async function runDescriptionReroll() {
-    if (isGeneratingDescription || isGeneratingSeed) return;
-    const requestScope = scope.current;
+    if (isGeneratingSeed) return;
     setDescriptionNeedsModel(false);
-    setIsGeneratingDescription(true);
-    try {
-      if (!await flushDraft() || appScope.signal.aborted || !scope.current.mounted || scope.current !== requestScope) return;
+    await request.run(async (appScope) => {
+      if (!await flushDraft() || appScope.signal.aborted) return;
       const result = await generatePersonaDescriptionCandidate(appScope, {
         previousDescription: normalizedDraft.originalDescription,
         supplements: {
@@ -138,7 +117,7 @@ export function useDescriptionReroll({
         },
         locale,
       });
-      if (!scope.current.mounted || scope.current !== requestScope) return;
+      if (appScope.signal.aborted) return;
       if (result.ok) {
         updateDraft({ originalDescription: result.description });
       } else {
@@ -149,10 +128,8 @@ export function useDescriptionReroll({
           nimiToast.danger(t('create.descriptionGenerationFailed', { message: translateCreateFlowFailure(result.cause, t) }));
         }
       }
-    } finally {
-      if (scope.current.mounted && scope.current === requestScope) setIsGeneratingDescription(false);
-    }
+    });
   }
 
-  return { descriptionNeedsModel, isGeneratingDescription, runDescriptionReroll };
+  return { descriptionNeedsModel, isGeneratingDescription: request.busy, runDescriptionReroll, cancelDescription: request.cancel };
 }

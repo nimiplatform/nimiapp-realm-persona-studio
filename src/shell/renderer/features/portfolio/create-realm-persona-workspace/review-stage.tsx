@@ -11,7 +11,7 @@ import {
   TextareaField,
   TextField,
 } from '@nimiplatform/kit/ui';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Globe } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, Globe } from 'lucide-react';
 import {
   PERSONA_ARCHETYPES,
   PERSONA_TRAIT_MAX,
@@ -24,7 +24,7 @@ import {
 } from '../create-persona-draft.js';
 import type { RealmPersonaHandleAvailabilityResult } from '../portfolio-client.js';
 import { useStudioI18n } from '../../../i18n/use-studio-i18n.js';
-import { translatePersonaArchetypeLabel } from '../../../i18n/studio-i18n.js';
+import { translatePersonaArchetypeLabel, translatePersonaTraitLabel } from '../../../i18n/studio-i18n.js';
 import {
   PERSONA_ARCHETYPE_DESCRIPTION_KEYS,
   firstInvalidCreateField,
@@ -46,14 +46,16 @@ import type {
 } from './types.js';
 import { SELECT_UNSET_VALUE } from './types.js';
 import { CharacterPreview } from '../../persona-workshop/character-preview.js';
-import { characterWritingIssues } from '../persona-character-authoring.js';
+import { OpeningWorkshop } from '../../persona-workshop/opening-workshop.js';
+import { fieldTabs, ReviewChecks } from './review-checks.js';
 
 export function ReviewStage({
   draft,
   normalizedDraft,
   fieldErrors,
+  reviewErrors,
   validationAttempt,
-  seedOriginalDisplayName,
+  hasSuggestions,
   createdContext,
   referenceAssets,
   referenceSourceFailure,
@@ -81,8 +83,9 @@ export function ReviewStage({
   draft: CreateRealmPersonaDraftInput;
   normalizedDraft: NormalizedCreateRealmPersonaDraft;
   fieldErrors: CreateFieldErrors;
+  reviewErrors: CreateFieldErrors;
   validationAttempt: number;
-  seedOriginalDisplayName: string;
+  hasSuggestions: boolean;
   createdContext: CreatedRealmPersonaContext | null;
   referenceAssets: ReferenceAssetsState;
   referenceSourceFailure: string | null;
@@ -99,6 +102,7 @@ export function ReviewStage({
   handleQuery: {
     isFetching: boolean;
     isError: boolean;
+    retry: () => void;
     data?: RealmPersonaHandleAvailabilityResult;
   };
   handleAvailability: NormalizedRealmPersonaHandleAvailability | null;
@@ -116,35 +120,30 @@ export function ReviewStage({
   const [worldModalOpen, setWorldModalOpen] = useState(false);
   const [tab, setTab] = useState<'profile' | 'character' | 'visual' | 'finish'>('profile');
   const tabs = ['profile', 'character', 'visual', 'finish'] as const;
+  const [target, setTarget] = useState<keyof CreateFieldErrors | null>(null);
+  const visibleErrors = target ? { ...fieldErrors, [target]: reviewErrors[target] } : fieldErrors;
   const errorFor = (field: keyof CreateFieldErrors) =>
-    fieldErrors[field] ? translateCreateFlowFailure(fieldErrors[field]!, t) : null;
-  const profileError = errorFor('displayName') || errorFor('handle');
-  const characterError =
-    errorFor('concept') ||
-    errorFor('personaArchetype') ||
-    errorFor('personaTraits') ||
-    errorFor('ruleText') ||
-    errorFor('speechSupplement') ||
-    errorFor('boundarySupplement');
+    visibleErrors[field] ? translateCreateFlowFailure(visibleErrors[field], t) : null;
   const previousValidation = useRef(validationAttempt);
   useEffect(() => {
     if (previousValidation.current === validationAttempt) return;
     previousValidation.current = validationAttempt;
-    if (profileError) setTab('profile');
-    else if (characterError) setTab('character');
-    else if (fieldErrors.referenceImage) setTab('visual');
     const firstInvalidField = firstInvalidCreateField(fieldErrors);
-    if (firstInvalidField) focusCreateField(firstInvalidField);
-  }, [validationAttempt, profileError, characterError, fieldErrors]);
-  const writing = {
-    characterIdentity: normalizedDraft.concept,
-    behaviorText: normalizedDraft.ruleText,
-    speakingText: normalizedDraft.speechSupplement,
-    boundariesText: normalizedDraft.boundarySupplement,
-  };
-  const writingReady =
-    characterWritingIssues(writing).length === 0 && Boolean(normalizedDraft.personaArchetype);
+    if (firstInvalidField) {
+      setTab(fieldTabs[firstInvalidField]);
+      focusCreateField(firstInvalidField);
+    }
+  }, [validationAttempt, fieldErrors]);
   const tabIndex = tabs.indexOf(tab);
+  function moveTo(next: typeof tab) {
+    setTarget(null);
+    setTab(next);
+    window.requestAnimationFrame(() => {
+      const heading = document.getElementById(id + '-heading');
+      heading?.scrollIntoView?.({ block: 'start' });
+      heading?.focus({ preventScroll: true });
+    });
+  }
 
   return (
     <>
@@ -156,9 +155,9 @@ export function ReviewStage({
           onClick={onReturnToDescribe}
           leadingIcon={<ArrowLeft size={15} aria-hidden="true" />}
         >
-          {t('create.review.back')}
+          {t('workshop.idea.return')}
         </Button>
-        <h2>{t('workshop.shape.title')}</h2>
+        <h2 tabIndex={-1} id={id + '-heading'}>{t('workshop.shape.title')}</h2>
         <p>{t('workshop.shape.description')}</p>
       </div>
       <div className="ras-workshop-layout">
@@ -166,7 +165,9 @@ export function ReviewStage({
           <NimiTabs
             value={tab}
             onValueChange={(value) => {
-              if (!createPending) setTab(value as typeof tab);
+              if (createPending) return;
+              setTarget(null);
+              setTab(value as typeof tab);
             }}
             items={tabs.map((value, index) => ({
               value,
@@ -178,10 +179,22 @@ export function ReviewStage({
             <div hidden={tab !== 'profile'} className="ras-workshop-panel">
               <div className="ras-create-review-card__heading">
                 <h3>{t('create.review.basicInfo')}</h3>
-                {seedOriginalDisplayName ? (
+                {hasSuggestions ? (
                   <StatusBadge tone="info">{t('create.review.aiDraft')}</StatusBadge>
                 ) : null}
               </div>
+              {normalizedDraft.originalDescription && normalizedDraft.originalDescription !== normalizedDraft.description && (
+                <div className="ras-original-idea">
+                  <strong>{t('workshop.idea.original')}</strong>
+                  <p>{draft.originalDescription}</p>
+                  <div>
+                    <span>{t('workshop.idea.local')}</span>
+                    {!normalizedDraft.description && <Button size="sm" tone="secondary" onClick={() => updateDraft({ description: draft.originalDescription })}>
+                      {t('workshop.idea.useIntro')}
+                    </Button>}
+                  </div>
+                </div>
+              )}
               <div className="ras-create-identity-grid">
                 <div data-create-field="displayName">
                   <FieldShell
@@ -190,7 +203,7 @@ export function ReviewStage({
                     messageTone={errorFor('displayName') ? 'danger' : 'neutral'}
                   >
                     <TextField
-                      id={`${id}-name`}
+                      required id={`${id}-name`}
                       tone={errorFor('displayName') ? 'danger' : 'default'}
                       aria-invalid={Boolean(errorFor('displayName')) || undefined}
                       data-create-field-control
@@ -205,7 +218,7 @@ export function ReviewStage({
                   normalizedHandle={normalizedDraft.handle}
                   query={handleQuery}
                   availability={handleAvailability}
-                  handleError={errorFor('handle')}
+                  handleError={handleQuery.isFetching || handleAvailability?.available ? null : errorFor('handle')}
                   updateDraft={updateDraft}
                 />
               </div>
@@ -233,6 +246,11 @@ export function ReviewStage({
                   onChange={(event) => updateDraft({ greeting: event.currentTarget.value })}
                 />
               </FieldShell>
+              <OpeningWorkshop context={{
+                name: draft.displayName, introduction: draft.description, greeting: draft.greeting || '',
+                identity: draft.concept, behavior: draft.ruleText, speaking: draft.speechSupplement || '',
+                boundaries: draft.boundarySupplement || '',
+              }} onAdopt={(greeting) => updateDraft({ greeting })} />
             </div>
             <div hidden={tab !== 'character'} className="ras-workshop-panel">
               <div data-create-field="concept">
@@ -246,7 +264,7 @@ export function ReviewStage({
                   messageTone={errorFor('concept') ? 'danger' : 'neutral'}
                 >
                   <TextareaField
-                    id={`${id}-concept`}
+                    required id={`${id}-concept`}
                     tone={errorFor('concept') ? 'danger' : 'default'}
                     aria-invalid={Boolean(errorFor('concept')) || undefined}
                     data-create-field-control
@@ -302,7 +320,7 @@ export function ReviewStage({
                   </FieldShell>
                 </div>
               </div>
-              <BehaviorFields draft={draft} fieldErrors={fieldErrors} updateDraft={updateDraft} />
+              <BehaviorFields draft={draft} fieldErrors={visibleErrors} updateDraft={updateDraft} />
             </div>
             <div hidden={tab !== 'visual'} className="ras-workshop-panel">
               <h3>{t('workshop.tab.visual')}</h3>
@@ -331,15 +349,15 @@ export function ReviewStage({
             <div hidden={tab !== 'finish'} className="ras-workshop-panel">
               <h3>{t('workshop.finish.title')}</h3>
               <p>{t('workshop.finish.description')}</p>
-              <div className="ras-workshop-readiness" data-ready={writingReady}>
-                <Check size={18} aria-hidden="true" />
-                <span>{t(writingReady ? 'workshop.finish.ready' : 'workshop.finish.missing')}</span>
-                {!writingReady ? (
-                  <Button tone="ghost" size="sm" onClick={() => setTab('character')}>
-                    {t('workshop.tab.character')}
-                  </Button>
-                ) : null}
-              </div>
+              <ReviewChecks errors={reviewErrors} checking={handleQuery.isFetching}
+                worldsLoading={worldsLoading} worldsUnavailable={worldsUnavailable}
+                onGo={(field) => {
+                  setTarget(field);
+                  if (field === 'referenceImage') onSetReferenceImageEditorOpen(true);
+                  setTab(fieldTabs[field]);
+                  focusCreateField(field);
+                }} />
+              {!normalizedDraft.description && normalizedDraft.concept && <p className="ras-workshop-help">{t('workshop.finish.intro')}</p>}
               {worldsLoading ? (
                 <WorldLoadingPanel />
               ) : worldsUnavailable ? (
@@ -414,6 +432,8 @@ export function ReviewStage({
               {draft.visibility ? (
                 <p className="ras-workshop-visibility-note">
                   {t(`workshop.finish.${draft.visibility}`)}
+                  {draft.visibility === 'public' && selectedWorld && selectedWorld.status !== 'public' && <> {t('release.newWorld')}</>}
+                  {' '}{t('release.creationMedia')}
                 </p>
               ) : null}
               <p className="ras-workshop-help">{t('workshop.finish.review')}</p>
@@ -431,14 +451,14 @@ export function ReviewStage({
             <Button
               tone="ghost"
               disabled={createPending}
-              onClick={() => (tabIndex === 0 ? onReturnToDescribe() : setTab(tabs[tabIndex - 1]!))}
+              onClick={() => (tabIndex === 0 ? onReturnToDescribe() : moveTo(tabs[tabIndex - 1]!))}
             >
               {t('workshop.previous')}
             </Button>
             {tab === 'finish' ? (
               <Button
                 tone="primary"
-                disabled={createDisabled || Boolean(createdContext)}
+                disabled={createDisabled || Boolean(createdContext) || Boolean(firstInvalidCreateField(reviewErrors))}
                 loading={createPending}
                 onClick={onSubmit}
               >
@@ -448,7 +468,7 @@ export function ReviewStage({
               <Button
                 tone="primary"
                 trailingIcon={<ArrowRight size={16} aria-hidden="true" />}
-                onClick={() => setTab(tabs[tabIndex + 1]!)}
+                onClick={() => moveTo(tabs[tabIndex + 1]!)}
               >
                 {t('workshop.next')}
               </Button>
@@ -469,9 +489,10 @@ export function ReviewStage({
               : null
           }
           traits={
-            draft.personaArchetype
-              ? [translatePersonaArchetypeLabel(draft.personaArchetype as PersonaArchetype, t)]
-              : []
+            [
+              ...(draft.personaArchetype ? [translatePersonaArchetypeLabel(draft.personaArchetype, t)] : []),
+              ...draft.personaTraits.map((trait) => translatePersonaTraitLabel(trait, t)),
+            ]
           }
         />
       </div>

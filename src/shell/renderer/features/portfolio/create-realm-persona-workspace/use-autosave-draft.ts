@@ -1,7 +1,7 @@
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useRef } from 'react';
 import type {
-  CreateRealmPersonaDraftInput,
+  LocalCreationDraft,
   NormalizedCreateRealmPersonaDraft,
 } from '../create-persona-draft.js';
 import {
@@ -17,7 +17,7 @@ import type { AutosaveState, DraftLoadState, StudioTranslator } from './types.js
 
 type UseAutosaveDraftParams = {
   draftKey: string;
-  draft: CreateRealmPersonaDraftInput;
+  draft: LocalCreationDraft;
   /** P0 dirty guard: a pristine, freshly loaded draft is never written back. */
   edited: boolean;
   draftLoadState: DraftLoadState;

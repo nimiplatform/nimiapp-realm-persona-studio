@@ -29,3 +29,16 @@ it('reopens an existing character draft directly in the editor, preserving its w
   expect(hook.result.current.state.draft.greeting).toBe('Welcome back.');
   expect(hook.result.current.state.edited).toBe(false);
 });
+
+it('reopens AI material and only regenerates fields still untouched by the author', () => {
+  const hook = renderHook(() => useCreationDraft('01M28SAN1W5EMEPCECY1K2T1NQ'));
+  act(() => hook.result.current.dispatch({ type: 'hydrate', draft: {
+    ...createEmptyDraft(), displayName: 'Owner name', greeting: 'A first idea', description: 'Model text',
+  }, aiFilledFields: ['greeting', 'description'] }));
+  act(() => hook.result.current.actions.updateDraft({ greeting: 'Hand-written line' }));
+  act(() => hook.result.current.actions.setStageReviewViaSeed(seed('Luna'), 'Bookshop'));
+  expect(hook.result.current.state.draft).toMatchObject({
+    displayName: 'Owner name', greeting: 'Hand-written line', description: 'Meet Luna.',
+  });
+  expect(hook.result.current.state.aiFilledFields).not.toContain('greeting');
+});

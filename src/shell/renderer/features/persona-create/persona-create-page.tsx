@@ -7,7 +7,7 @@ export function PersonaCreatePage() {
   return (
     <CreateRealmPersonaWorkspace
       onOpenCreatedPersona={(personaId) => {
-        navigate(`/portfolio/${personaId}`);
+        navigate(`/portfolio/${personaId}`, { replace: true });
       }}
     />
   );

@@ -8,6 +8,9 @@ import { createAppUlid, isAppUlid } from '../../app-shell/app-ulid.js';
 import {
   normalizeCreateRealmPersonaDraft,
   type CreateRealmPersonaDraftInput,
+  type LocalCreationDraft,
+  type SeedField,
+  SEED_FILLED_FIELDS,
   type NormalizedCreateRealmPersonaDraft,
   type ReferenceImageCandidate,
   isReferenceImageCandidateSlot,
@@ -46,6 +49,7 @@ export type CreationDraftLoadResult =
 export type CreationDraftStorage = Pick<StudioProtectedJsonStorage, 'readJson' | 'writeJson'>;
 
 export type CreationDraftAutosaveRecord = NormalizedCreateRealmPersonaDraft & {
+  aiFilledFields?: SeedField[];
   draftKey: string;
   updatedAt: string;
 };
@@ -180,10 +184,14 @@ function normalizeStoredDraft(value: unknown, expectedDraftKey: string): Creatio
   });
 
   if (normalized.personaTraits.length > 3) return null;
+  const fields = value.aiFilledFields;
+  if (fields !== undefined && (!Array.isArray(fields) || new Set(fields).size !== fields.length ||
+    !fields.every((field) => SEED_FILLED_FIELDS.includes(field)))) return null;
   return {
     draftKey: expectedDraftKey,
     updatedAt: value.updatedAt.trim(),
     ...normalized,
+    ...(fields?.length ? { aiFilledFields: fields } : {}),
   };
 }
 
@@ -240,7 +248,7 @@ export async function loadCreationDraft(scope: StudioScope,
 
 export async function persistCreationDraft(scope: StudioScope,
   draftKey: string,
-  draft: CreateRealmPersonaDraftInput,
+  draft: LocalCreationDraft,
   storage?: CreationDraftStorage | null,
   now = new Date(),
 ): Promise<CreationDraftPersistResult> {
@@ -291,6 +299,7 @@ export async function persistCreationDraft(scope: StudioScope,
     draftKey: draftKey.trim(),
     updatedAt: now.toISOString(),
     ...normalized,
+    ...(draft.aiFilledFields?.length ? { aiFilledFields: draft.aiFilledFields } : {}),
     referenceImageCandidates: candidates as ReferenceImageCandidate[],
   };
   try {

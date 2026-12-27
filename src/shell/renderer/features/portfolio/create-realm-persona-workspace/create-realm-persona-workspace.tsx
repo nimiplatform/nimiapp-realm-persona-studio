@@ -44,6 +44,7 @@ import {
   type LocalImportCapabilityStatus,
 } from '../../assets-library/local-import-store.js';
 import { useStudioI18n } from '../../../i18n/use-studio-i18n.js';
+import { readStarter } from '../../persona-workshop/idea-starters.js';
 import { AutosaveIndicator } from './autosave-indicator.js';
 import { DescribeStage } from './describe-stage.js';
 import { ReviewStage } from './review-stage.js';
@@ -79,6 +80,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
   const navigate = useNavigate();
   const initialDraftKey = useRef<string | null>(null);
   initialDraftKey.current ??= selectedDraftKey(location.search) || createCreationDraftKey();
+  const starter = useRef(readStarter(location.search));
   const { state, dispatch, actions } = useCreationDraft(initialDraftKey.current);
   const {
     draftKey,
@@ -89,7 +91,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     sourceMode,
     graphAcceptedFingerprint,
     seedResult,
-    seedOriginalDisplayName,
+    aiFilledFields,
     fieldErrors,
     createdContext,
     referenceImageSourceMode,
@@ -113,6 +115,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
   useEffect(() => {
     if (selectedKey) return;
     const search = new URLSearchParams(location.search);
+    search.delete('idea');
     search.set('draft', draftKey);
     navigate({ pathname: location.pathname, search: `?${search.toString()}` }, { replace: true });
   }, [draftKey, location.pathname, location.search, navigate, selectedKey]);
@@ -129,22 +132,25 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     let cancelled = false;
     void loadCreationDraft(scope, draftKey).then((result) => {
       if (cancelled) return;
+      const idea = draftKey === initialDraftKey.current ? starter.current : undefined;
       if (!result.ok) {
         logCreateFlowFailure('create-flow.draft-load', result.failure);
         dispatch({ type: 'hydrate-failed', failureMessage: translateCreateFlowFailure(result.failure, translatorRef.current) });
-        return;
-      }
-      if (result.record) {
-        const { draftKey: _storedDraftKey, updatedAt: _updatedAt, ...storedDraft } = result.record;
-        dispatch({ type: 'hydrate', draft: storedDraft });
+      } else if (result.record) {
+        const { draftKey: _storedDraftKey, updatedAt: _updatedAt, aiFilledFields: storedFields, ...storedDraft } = result.record;
+        dispatch({ type: 'hydrate', draft: storedDraft, aiFilledFields: storedFields });
       } else {
         dispatch({ type: 'hydrate', draft: createEmptyDraft() });
+      }
+      if (idea && (!result.ok || !result.record)) {
+        actions.updateDraft({ originalDescription: translatorRef.current(`workshop.idea.starter.${idea}Text`) });
+        starter.current = undefined;
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [dispatch, draftKey]);
+  }, [actions, dispatch, draftKey]);
 
   const worldsQuery = useQuery({
     queryKey: ['realm-persona-studio', 'create-persona-worlds'],
@@ -180,9 +186,10 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     extraSourceFields: [],
     acceptedForCreateFingerprint: graphAcceptedFingerprint,
   }), [draft, graphAcceptedFingerprint, seedResult, sourceMode]);
+  const draftForStorage = useMemo(() => ({ ...draft, aiFilledFields }), [draft, aiFilledFields]);
   const flushDraft = useAutosaveDraft({
     draftKey,
-    draft,
+    draft: draftForStorage,
     edited,
     draftLoadState,
     draftHistoryLabel,
@@ -194,7 +201,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
   });
 
   const seedInput = ownerWrittenSeedInput(state);
-  const { isGeneratingSeed, runSeedGeneration } = useSeedGeneration({
+  const { isGeneratingSeed, runSeedGeneration, cancelSeed } = useSeedGeneration({
     draftKey,
     draft: seedInput,
     normalizedDraft: normalizeCreateRealmPersonaDraft(seedInput),
@@ -202,7 +209,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     actions,
     flushDraft,
   });
-  const { descriptionNeedsModel, isGeneratingDescription, runDescriptionReroll } = useDescriptionReroll({
+  const { descriptionNeedsModel, isGeneratingDescription, runDescriptionReroll, cancelDescription } = useDescriptionReroll({
     draftKey,
     normalizedDraft,
     locale,
@@ -274,7 +281,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
           onOpenCreatedPersona?.(result.canonical.id);
           return;
         }
-        nimiToast.success(t('create.createdSuccess', { id: result.canonical.id }));
+        nimiToast.success(t('create.createdSuccess', { name: result.persona.profile.presentation.displayName }));
         onCreated?.(context);
         if (onOpenCreatedPersona) {
           onOpenCreatedPersona(result.canonical.id);
@@ -295,6 +302,12 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     autosaveState === 'saving' || createMutation.isPending,
   );
 
+  const readiness = validateCreateRealmPersonaReadiness(draft, { selectableWorldIds, handleAvailability });
+  const reviewErrors = createFieldErrorsFromReadiness(readiness.errors);
+  if (normalizedDraft.referenceImageUrl && referenceImage.referenceCandidateLoadFailures.has(normalizedDraft.referenceImageUrl)) {
+    reviewErrors.referenceImage = { kind: 'reference-selection-invalid', field: 'referenceImage' };
+  }
+
   function submitCreate() {
     setValidationAttempt((attempt) => attempt + 1);
     if (normalizedDraft.referenceImageUrl && referenceImage.referenceCandidateLoadFailures.has(normalizedDraft.referenceImageUrl)) {
@@ -302,7 +315,6 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
       actions.setReferenceImageEditorOpen(true);
       return;
     }
-    const readiness = validateCreateRealmPersonaReadiness(draft, { selectableWorldIds, handleAvailability });
     if (!readiness.ready) {
       const nextFieldErrors = createFieldErrorsFromReadiness(readiness.errors);
       actions.setFieldErrors(nextFieldErrors);
@@ -355,8 +367,9 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     return (
       <div className="ras-page ras-create-page ras-create-page--describe">
         <DescribeStage
-          originalDescription={draft.originalDescription}
-          normalizedDraft={normalizedDraft}
+          key={draftKey}
+          draft={draft}
+          hasSuggestions={aiFilledFields.length > 0}
           seedResult={seedResult}
           isGeneratingSeed={isGeneratingSeed}
           descriptionNeedsModel={descriptionNeedsModel}
@@ -364,6 +377,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
           updateDraft={actions.updateDraft}
           onRunSeedGeneration={() => void runSeedGeneration()}
           onRunDescriptionReroll={() => void runDescriptionReroll()}
+          onCancel={isGeneratingSeed ? cancelSeed : cancelDescription}
           onSkipSeed={actions.skipSeedAndCreateManually}
         />
         <AutosaveIndicator state={autosaveState} failureMessage={autosaveFailureMessage} idle={!edited && autosaveState === 'saved' && !draftHistoryLabel} />
@@ -376,11 +390,13 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
       {renderHeader()}
       {createMutation.isError ? <InlineAlert tone="danger">{t('workshop.finish.createFailed')} {t('persona.failure.sanitized', { reason: t(failureKindCopyKey(personaCharacterFailureReason(createMutation.error))) })}</InlineAlert> : null}
       <ReviewStage
+        key={draftKey}
+        reviewErrors={reviewErrors}
         draft={draft}
         normalizedDraft={normalizedDraft}
         fieldErrors={fieldErrors}
         validationAttempt={validationAttempt}
-        seedOriginalDisplayName={seedOriginalDisplayName}
+        hasSuggestions={aiFilledFields.length > 0}
         createdContext={createdContext}
         referenceAssets={referenceAssets}
         referenceSourceFailure={referenceSourceFailure}

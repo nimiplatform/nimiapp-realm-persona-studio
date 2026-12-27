@@ -1,8 +1,9 @@
+import { IdeaStarters } from '../persona-workshop/idea-starters.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ChevronRight, FilePenLine, Info, LayoutGrid, Plus, RefreshCw, Sparkles, ArrowRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FilePenLine, Info, Plus, RefreshCw, ArrowRight } from 'lucide-react';
 import {
   Avatar,
   Button,
@@ -235,6 +236,9 @@ function LocalDraftList({
     );
   }
 
+  if (entries.length === 0 && partial) {
+    return <InlineAlert tone="warning">{t('workshop.resume.issue')}</InlineAlert>;
+  }
   if (entries.length === 0) {
     return (
       <EmptyState
@@ -309,7 +313,7 @@ function LocalDraftList({
 
 export function PersonaListPage() {
   const scope = useStudioScope();
-  const { t } = useStudioI18n();
+  const { t, locale } = useStudioI18n();
   const navigate = useNavigate();
   const [activeView, setActiveView] = useState<PortfolioView>('personas');
   const [queryText, setQueryText] = useState('');
@@ -348,14 +352,16 @@ export function PersonaListPage() {
 
     const imageEntries = await Promise.all(result.entries.map(async (entry) => {
       const draft = await loadCreationDraft(scope, entry.draftKey);
-      const referenceImageUrl = draft.ok && draft.record ? draft.record.referenceImageUrl || null : null;
+      if (!draft.ok || !draft.record) return null;
+      const referenceImageUrl = draft.record.referenceImageUrl || null;
       return [entry.draftKey, referenceImageUrl] as const;
     }));
     if (scope.signal.aborted || !draftRefreshRef.current.mounted || draftRefreshRef.current.seq !== seq) return;
 
-    setDraftEntries(result.entries);
-    setDraftImages(Object.fromEntries(imageEntries));
-    setDraftHistoryPartial(result.unavailableCount > 0);
+    const images = Object.fromEntries(imageEntries.filter((entry) => entry !== null));
+    setDraftEntries(result.entries.filter((entry) => Object.hasOwn(images, entry.draftKey)));
+    setDraftImages(images);
+    setDraftHistoryPartial(result.unavailableCount > 0 || imageEntries.includes(null));
     setDraftHistoryStatus('ready');
   }, [scope]);
 
@@ -391,10 +397,11 @@ export function PersonaListPage() {
   const refreshing = portfolioQuery.isFetching || worldCoresQuery.isFetching || draftHistoryStatus === 'loading';
   const refreshAll = () => {
     void portfolioQuery.refetch();
-    void worldCoresQuery.refetch();
+    if (activeView === 'personas' && portfolioPersonas.length) void worldCoresQuery.refetch();
     void refreshDraftHistory();
   };
   const openCreate = () => navigate('/portfolio/create');
+  const recent = draftHistoryStatus === 'ready' ? draftEntries[0] : null;
 
   return (
     <ScrollArea className="flex-1" viewportClassName="bg-transparent">
@@ -414,18 +421,22 @@ export function PersonaListPage() {
               {t('common.refresh')}
             </Button>
 
+            {(portfolioFailure || personas.length > 0 || (activeView === 'local-drafts' && (draftEntries.length > 0 || draftHistoryStatus === 'unavailable'))) &&
+              <Button tone="primary" leadingIcon={<Plus size={16} />} onClick={openCreate}>{t('portfolio.createButton')}</Button>}
           </div>
         </header>
 
-        <section className="ras-persona-welcome">
-          <span className="ras-workshop-eyebrow">{t('workshop.hub.eyebrow')}</span>
-          <h2>{t('workshop.hub.title')}</h2>
-          <p>{t('workshop.hub.description')}</p>
-          <div className="ras-persona-welcome__actions">
-            <Button tone="primary" leadingIcon={<Sparkles size={16} aria-hidden="true" />} onClick={openCreate}>{t('workshop.hub.create')}</Button>
-            {draftHistoryStatus === 'ready' && draftEntries[0] ? <Button tone="ghost" trailingIcon={<ArrowRight size={15} aria-hidden="true" />} onClick={() => navigate(`/portfolio/create?draft=${encodeURIComponent(draftEntries[0]!.draftKey)}`)}>{t('workshop.hub.resume')}</Button> : null}
-          </div>
-        </section>
+        {recent && activeView === 'personas' && (
+          <section className="ras-resume">
+            <FilePenLine size={22} strokeWidth={1.6} aria-hidden="true" />
+            <div>
+              <span>{t('workshop.hub.resume')} · {t('workshop.resume.updated', { time: formatDraftUpdatedAt(recent.updatedAt, locale) })}</span>
+              <h2>{recent.displayName}</h2>
+            </div>
+            <Button tone="secondary" trailingIcon={<ArrowRight size={15} aria-hidden="true" />}
+              onClick={() => navigate(`/portfolio/create?draft=${encodeURIComponent(recent.draftKey)}`)}>{t('workshop.resume.open')}</Button>
+          </section>
+        )}
 
         <NimiTabs
           items={[
@@ -468,21 +479,14 @@ export function PersonaListPage() {
             {portfolioQuery.isLoading ? (
               <PortfolioLoadingState />
             ) : portfolioFailure ? null : personas.length === 0 ? (
-              <EmptyState
-                icon={<LayoutGrid size={22} strokeWidth={1.6} />}
-                title={t('portfolio.emptyTitle')}
-                description={t('portfolio.emptyDescription')}
-                action={(
-                  <Button
-                    tone="primary"
-                    size="lg"
-                    leadingIcon={<Plus size={16} strokeWidth={2} />}
-                    onClick={openCreate}
-                  >
-                    {t('portfolio.createButton')}
-                  </Button>
-                )}
-              />
+              <section className="ras-first-persona">
+                <h2>{t('portfolio.emptyTitle')}</h2>
+                <p>{t('portfolio.emptyDescription')}</p>
+                <IdeaStarters expanded onChoose={(idea) => navigate(`/portfolio/create?idea=${idea}`)} />
+                <Button tone="primary" leadingIcon={<Plus size={16} />} onClick={openCreate}>
+                  {t('workshop.idea.blank')}
+                </Button>
+              </section>
             ) : (
               <>
                 <PortfolioToolbar

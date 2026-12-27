@@ -79,9 +79,9 @@ it('updates a failed description reroll when main changes, preserving input unti
   const retry = vi.fn();
   document.body.append(shell);
   try {
-    render(<DescribeStage originalDescription="A river pilot" normalizedDraft={normalizedDraft}
+    render(<DescribeStage draft={{ ...normalizedDraft, originalDescription: 'A river pilot' }}
       isGeneratingSeed={false} seedResult={null} descriptionNeedsModel isGeneratingDescription={false}
-      updateDraft={vi.fn()} onRunSeedGeneration={vi.fn()} onRunDescriptionReroll={retry} onSkipSeed={vi.fn()} />);
+      updateDraft={vi.fn()} onRunSeedGeneration={vi.fn()} onRunDescriptionReroll={retry} onCancel={vi.fn()} onSkipSeed={vi.fn()} />);
     const choose = () => screen.queryByRole('button', { name: 'Choose text model' });
     fireEvent.click(choose()!);
     expect(shell.openCenter).toHaveBeenCalledWith({ section: 'models', slotId: 'main' });
@@ -107,4 +107,27 @@ it('updates a failed description reroll when main changes, preserving input unti
   } finally {
     shell.remove();
   }
+});
+
+it('lets an author stop and start again without a late first result unlocking the second request', async () => {
+  const slow = deferred<PersonaSeedGenerationResult>();
+  const newer = deferred<PersonaSeedGenerationResult>();
+  generation.seed.mockReturnValueOnce(slow.promise).mockReturnValueOnce(newer.promise);
+  const actions = { prepareSeedRun: vi.fn(), setStageReviewViaSeed: vi.fn(), setSeedResult: vi.fn() };
+  const hook = renderHook(() => useSeedGeneration({ draftKey: 'same', draft, normalizedDraft, locale: 'zh', actions, flushDraft }));
+  let first!: Promise<void>;
+  await act(async () => { first = hook.result.current.runSeedGeneration(); });
+  const signal = generation.seed.mock.calls[0]![0].signal;
+  act(() => hook.result.current.cancelSeed());
+  expect(signal.aborted).toBe(true);
+  expect(hook.result.current.isGeneratingSeed).toBe(false);
+  let second!: Promise<void>;
+  await act(async () => { second = hook.result.current.runSeedGeneration(); });
+  const failure: PersonaSeedGenerationResult = { ok: false, source: 'Nimi App Access ai.scenario.execute', failure: 'persona-seed-generate-failed', cause: { kind: 'seed-generate-failed' }, submitted: null };
+  await act(async () => { slow.resolve(failure); await first; });
+  expect(actions.setSeedResult).not.toHaveBeenCalled();
+  expect(hook.result.current.isGeneratingSeed).toBe(true);
+  await act(async () => { newer.resolve(failure); await second; });
+  expect(actions.setSeedResult).toHaveBeenCalledOnce();
+  expect(hook.result.current.isGeneratingSeed).toBe(false);
 });

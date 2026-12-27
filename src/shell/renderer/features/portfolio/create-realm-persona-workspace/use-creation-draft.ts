@@ -1,6 +1,6 @@
 import { useMemo, useReducer } from 'react';
-import type {
-  CreateRealmPersonaDraftInput,
+import {
+  type CreateRealmPersonaDraftInput, type SeedField, SEED_FILLED_FIELDS,
 } from '../create-persona-draft.js';
 import { initialReferenceImagePromptFromDraft } from '../persona-reference-image.js';
 import type { PersonaSeedGenerationResult } from '../persona-seed-generator.js';
@@ -37,8 +37,7 @@ export type CreationDraftWorkspaceState = {
   sourceMode: PersonaCreationGraphSourceMode;
   graphAcceptedFingerprint: string | null;
   seedResult: PersonaSeedGenerationResult | null;
-  seedOriginalDisplayName: string;
-  aiFilledFields: Array<keyof CreateRealmPersonaDraftInput>;
+  aiFilledFields: SeedField[];
   fieldErrors: CreateFieldErrors;
   createdContext: CreatedRealmPersonaContext | null;
   referenceImageSourceMode: ReferenceImageSourceMode | null;
@@ -52,7 +51,7 @@ export type CreationDraftWorkspaceState = {
 
 export type CreationDraftAction =
   | { type: 'load-draft'; draftKey: string }
-  | { type: 'hydrate'; draft: CreateRealmPersonaDraftInput }
+  | { type: 'hydrate'; draft: CreateRealmPersonaDraftInput; aiFilledFields?: SeedField[] }
   | { type: 'hydrate-failed'; failureMessage: string }
   | { type: 'patch'; patch: CreateRealmPersonaDraftPatchInput }
   | { type: 'apply-default-world'; worldId: string }
@@ -71,11 +70,6 @@ export type CreationDraftAction =
   | { type: 'set-reference-assets'; assets: Omit<ReferenceAssetsState, 'loadState'> & { failed: boolean } }
   | { type: 'set-reference-source-failure'; message: string | null }
   | { type: 'set-autosave'; state: AutosaveState; failureMessage: string | null };
-
-const SEED_FILLED_FIELDS: Array<keyof CreateRealmPersonaDraftInput> = [
-  'handle', 'displayName', 'concept', 'description', 'greeting', 'ruleText',
-  'personaArchetype', 'personaTraits', 'speechSupplement', 'boundarySupplement',
-];
 
 // Only untouched AI text is replaced on another explicit generation. Owner
 // edits (including an edit back to the same text) remove that field from this set.
@@ -105,7 +99,6 @@ function createInitialState(draftKey: string): CreationDraftWorkspaceState {
     sourceMode: 'description',
     graphAcceptedFingerprint: null,
     seedResult: null,
-    seedOriginalDisplayName: '',
     aiFilledFields: [],
     fieldErrors: {},
     createdContext: null,
@@ -138,8 +131,12 @@ function creationDraftReducer(
       return {
         ...state,
         draft: action.draft,
+        aiFilledFields: action.aiFilledFields ?? [],
+        sourceMode: action.aiFilledFields?.length ? 'description' : 'manual',
         draftLoadState: 'ready',
-        stage: action.draft.displayName.trim() || action.draft.concept.trim() ? 'review' : 'describe',
+        stage: [action.draft.displayName, action.draft.handle, action.draft.concept, action.draft.description,
+          action.draft.greeting, action.draft.ruleText, action.draft.personaArchetype, action.draft.referenceImageUrl]
+          .some((value) => value?.trim()) || action.draft.personaTraits.length ? 'review' : 'describe',
       };
     case 'hydrate-failed':
       return {
@@ -208,7 +205,6 @@ function creationDraftReducer(
         },
         edited: true,
         seedResult: result,
-        seedOriginalDisplayName: result.seed.displayName,
         aiFilledFields: SEED_FILLED_FIELDS.filter((key) => key === 'personaTraits' ? current.personaTraits.length === 0 : !String(current[key] || '').trim()),
         stage: 'review',
       };
@@ -221,7 +217,6 @@ function creationDraftReducer(
         sourceMode: 'manual',
         graphAcceptedFingerprint: null,
         seedResult: null,
-        seedOriginalDisplayName: '',
         edited: true,
         referenceImageLoadFailed: false,
         draft: {

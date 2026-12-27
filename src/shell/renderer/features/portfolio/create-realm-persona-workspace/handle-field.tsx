@@ -1,4 +1,4 @@
-import { FieldShell, InlineAlert, StatusBadge, TextField } from '@nimiplatform/kit/ui';
+import { Button, FieldShell, InlineAlert, StatusBadge, TextField } from '@nimiplatform/kit/ui';
 import type { NormalizedRealmPersonaHandleAvailability } from '../create-persona-draft.js';
 import type { RealmPersonaHandleAvailabilityResult } from '../portfolio-client.js';
 import { useStudioI18n } from '../../../i18n/use-studio-i18n.js';
@@ -9,7 +9,7 @@ export function HandleAvailabilityBadge({
   availability,
 }: {
   handle: string;
-  query: { isFetching: boolean; isError: boolean; data?: RealmPersonaHandleAvailabilityResult };
+  query: { isFetching: boolean; isError: boolean; retry: () => void; data?: RealmPersonaHandleAvailabilityResult };
   availability: NormalizedRealmPersonaHandleAvailability | null;
 }) {
   const { t } = useStudioI18n();
@@ -31,7 +31,7 @@ export function HandleField({
 }: {
   handle: string;
   normalizedHandle: string;
-  query: { isFetching: boolean; isError: boolean; data?: RealmPersonaHandleAvailabilityResult };
+  query: { isFetching: boolean; isError: boolean; retry: () => void; data?: RealmPersonaHandleAvailabilityResult };
   availability: NormalizedRealmPersonaHandleAvailability | null;
   handleError: string | null;
   updateDraft: (patch: { handle: string }) => void;
@@ -44,9 +44,9 @@ export function HandleField({
         message={handleError}
         messageTone={handleError ? 'danger' : 'neutral'}
       >
-        <TextField tone={handleError ? 'danger' : 'default'} data-create-field-control value={handle} placeholder={t('create.handlePlaceholder')} onChange={(event) => updateDraft({ handle: event.currentTarget.value })} />
+        <TextField aria-label={t('create.handleLabel')} required aria-invalid={Boolean(handleError)} tone={handleError ? 'danger' : 'default'} data-create-field-control value={handle} placeholder={t('create.handlePlaceholder')} onChange={(event) => updateDraft({ handle: event.currentTarget.value })} />
       </FieldShell>
-      {query.isError ? <InlineAlert tone="danger">{t('create.handleCheckFailed')}</InlineAlert> : null}
+      {query.isError ? <InlineAlert tone="danger" action={<Button tone="secondary" size="sm" onClick={query.retry}>{t('common.retry')}</Button>}>{t('create.handleCheckFailed')}</InlineAlert> : null}
     </div>
   );
 }

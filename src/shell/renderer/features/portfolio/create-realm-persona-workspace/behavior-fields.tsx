@@ -36,7 +36,7 @@ export function BehaviorFields({ draft, fieldErrors, updateDraft }: {
                   aria-invalid={Boolean(error)}
                   data-create-field-control
                   tone={error ? 'danger' : 'default'}
-                  rows={3}
+                  rows={4}
                   value={draft[field] || ''}
                   placeholder={t(`workshop.character.${writingKey[field]}Placeholder`)}
                   onChange={(event) => updateDraft({ [field]: event.currentTarget.value })}

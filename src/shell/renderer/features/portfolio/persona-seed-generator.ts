@@ -161,6 +161,16 @@ function buildPersonaSeedPayload(
       'Ensure concept, behavior, speaking, greeting, and boundaries tell the same story. The character is a digital persona, never a generic helpful assistant. Avoid stereotypes and familiar franchise characters.',
       ...creativeNotes,
       '',
+      ...(options.locale === 'zh' ? [
+        '中文写作要求：所有正文使用简体中文。名字照抄作者指定的名字。先分清人物自己做的事和希望客人做的事。',
+        'description 写两到三句可以直接放在名片上的介绍。每句提供新信息，一个动作只写一次，保留动作发生的条件。用具体动作收尾，删掉评论和总结。',
+        'concept 是一句给作者看的身份与矛盾。不要写“交织者”、“守护者”之类的抽象评价，不要直接重复公开介绍。',
+        'ruleText 单独写两条正向行动，用“遇见什么，会先做什么”的方式。每条都写出不同的动作，不能把底线换个说法重复一遍。',
+        'greeting 写成能直接朗读的第一句话，从眼前的声音或物件开口，最多问一个问题，避免自我介绍、旁白或抽象抒情。',
+      ] : [
+        'In the introduction, give one new observation per sentence. Mention each habit once and keep its original conditions.',
+        'Write two distinct positive choices in ruleText. Save prohibitions for behaviorBoundary. End the greeting with at most one question.',
+      ]),
       '— Hard prohibitions —',
       'Never include: handle prefix @, provider, model, lifecycle, state, worldId, ownerId, dna (full JSON), avatarUrl, profileCoverUrl, personaRule, personaRules, LocalAgent.',
       'Never include code fences, comments, or trailing text outside the JSON object.',

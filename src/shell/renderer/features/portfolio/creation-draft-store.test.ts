@@ -211,3 +211,14 @@ describe('creation draft protected persistence', () => {
     });
   });
 });
+
+it('keeps AI provenance local on reopen and rejects fields that do not belong to a seed', async () => {
+  const storage = createStorage();
+  await persistCreationDraft(studioTestScope, draftKey, { ...draft, aiFilledFields: ['description', 'ruleText'] }, storage);
+  const result = await loadCreationDraft(studioTestScope, draftKey, storage);
+  if (!result.ok || !result.record) throw Error('No stored draft');
+  expect(result.record.aiFilledFields).toEqual(['description', 'ruleText']);
+  const path = getCreationDraftStoragePath(draftKey);
+  storage.values.set(path, { ...result.record, aiFilledFields: ['visibility'] });
+  expect(await loadCreationDraft(studioTestScope, draftKey, storage)).toMatchObject({ ok: false });
+});

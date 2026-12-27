@@ -23,7 +23,7 @@ export function AutosaveIndicator({
   const tone = state === 'saved' ? 'success' : state === 'saving' ? 'info' : 'danger';
   const label = state === 'saved' ? t('create.autosave.saved') : state === 'saving' ? t('create.autosave.saving') : t('create.autosave.failed');
   return (
-    <div className="flex min-w-0 flex-col items-end gap-1">
+    <div role="status" className="flex min-w-0 flex-col items-end gap-1">
       <StatusBadge tone={tone}>{label}</StatusBadge>
       {state === 'failed' && failureMessage ? <span className="max-w-72 text-right text-xs text-[var(--nimi-status-danger)]">{failureMessage}</span> : null}
     </div>

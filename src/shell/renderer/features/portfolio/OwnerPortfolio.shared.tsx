@@ -1,4 +1,6 @@
+import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
 import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
 import { StatusBadge } from '@nimiplatform/kit/ui';
 import { translateStudioCopy, type StudioTranslateOptions } from '../../i18n/studio-i18n.js';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
@@ -84,15 +86,24 @@ export function PersonaCard({
   onSelect: () => void;
 }) {
   const { t } = useStudioI18n();
+  const [failedPortrait, setFailedPortrait] = useState<string | null>(null);
+  const local = useStudioMedia(persona.id, 'portrait', 'display');
+  const source = local.url || persona.avatarUrl;
+  const portrait = source !== failedPortrait ? source : null;
   return (
     <article className="ras-world-persona-card" data-active={active || undefined}>
       <div className="ras-world-persona-card__visual">
-        {persona.avatarUrl ? (
+        {portrait ? (
           <img
             className="ras-world-persona-card__portrait"
-            src={persona.avatarUrl}
+            src={portrait}
+            onError={() => setFailedPortrait(portrait)}
             alt={persona.displayName}
           />
+        ) : persona.openingLine ? (
+          <blockquote className="ras-world-persona-card__opening" aria-label={t('workshop.preview.greeting')}>
+            <span>{persona.openingLine}</span>
+          </blockquote>
         ) : worldBannerUrl ? (
           <>
             <img
@@ -109,6 +120,7 @@ export function PersonaCard({
             {t('portfolio.card.imageUnavailable')}
           </span>
         )}
+        {local.url && <span className="ras-studio-mark">{t(local.boundOriginal ? 'release.linkedLocal' : 'look.studio')}</span>}
         <span
           className="ras-world-persona-card__world-label"
           data-unavailable={worldName ? undefined : true}
@@ -132,11 +144,9 @@ export function PersonaCard({
         </div>
         <div className="ras-world-persona-card__footer">
           <div className="ras-world-persona-card__friend-count">
-            <StatusBadge tone={persona.friendCount.status === 'available' ? 'success' : 'warning'} shape="dot">
-              {persona.friendCount.status === 'available'
-                ? friendCountLabel(persona, t)
-                : t('portfolio.card.friendCountUnavailable')}
-            </StatusBadge>
+            {persona.friendCount.status === 'available'
+              ? <StatusBadge tone="success" shape="dot">{friendCountLabel(persona, t)}</StatusBadge>
+              : <span className="text-xs text-[var(--nimi-text-secondary)]">{t('portfolio.card.friendCountUnavailable')}</span>}
           </div>
           <button
             type="button"
@@ -145,7 +155,7 @@ export function PersonaCard({
             title={t('portfolio.card.enter', { persona: persona.displayName })}
             onClick={onSelect}
           >
-            <ArrowRight size={22} strokeWidth={1.8} aria-hidden="true" />
+            <span><ArrowRight size={22} strokeWidth={1.8} aria-hidden="true" /></span>
           </button>
         </div>
       </div>

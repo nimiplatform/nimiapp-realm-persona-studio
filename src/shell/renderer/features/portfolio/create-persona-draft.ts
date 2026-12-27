@@ -134,6 +134,14 @@ export type CreateRealmPersonaDraftInput = {
   referenceImageCandidates?: ReferenceImageCandidate[];
 };
 
+// Local authorship metadata. Only untouched model suggestions may be rerolled.
+export const SEED_FILLED_FIELDS = [
+  'handle', 'displayName', 'concept', 'description', 'greeting', 'ruleText',
+  'personaArchetype', 'personaTraits', 'speechSupplement', 'boundarySupplement',
+] as const satisfies readonly (keyof CreateRealmPersonaDraftInput)[];
+export type SeedField = typeof SEED_FILLED_FIELDS[number];
+export type LocalCreationDraft = CreateRealmPersonaDraftInput & { aiFilledFields?: SeedField[] };
+
 export type NormalizedCreateRealmPersonaDraft = {
   handle: string;
   displayName: string;
