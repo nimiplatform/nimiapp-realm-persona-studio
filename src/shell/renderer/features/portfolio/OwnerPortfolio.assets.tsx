@@ -1,3 +1,6 @@
+import { ArtworkChoice } from '../persona-identity/identity-choices.js';
+import { useWritingRequest } from './use-writing-request.js';
+import { SavedVoicePlayer } from './saved-voice-player.js';
 import { StudioModelRecovery } from './studio-model-recovery.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
@@ -15,7 +18,6 @@ import {
   Sparkles,
   Upload,
   WandSparkles,
-  X,
 } from 'lucide-react';
 import { Button, Checkbox, EmptyState, FieldShell, IconButton, InlineAlert, nimiToast, OverlayShell, StatusBadge, Surface, TextField } from '@nimiplatform/kit/ui';
 import type { OwnerPortfolioPersonaDetail } from './portfolio-data.js';
@@ -37,6 +39,7 @@ import {
 } from './media-voice-candidate.js';
 import {
   appendLocalCreativeAssetHistory,
+  voiceSampleScript,
   CREATIVE_ASSET_HISTORY_UPDATED_EVENT,
   loadLocalCreativeAssetHistory,
   type CreativeAssetHistoryKind,
@@ -46,7 +49,7 @@ import { SettingsSectionHead } from './OwnerPortfolio.settings.js';
 import { VisualImageEditorWorkspace } from './visual-image-editor.js';
 import { LOCAL_IMPORT_MAX_BYTES, LOCAL_IMPORT_MIME_TYPES } from '../assets-library/local-import-store.js';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
-import { StudioVoiceSelector, useStudioVoicePresets } from './studio-voice-selector.js';
+import { StudioVoiceSelector, useAuditionVoice } from './studio-voice-selector.js';
 import type { StudioCopyKey } from '../../i18n/studio-copy.js';
 import type { StudioTranslateOptions } from '../../i18n/studio-i18n.js';
 
@@ -140,7 +143,7 @@ function formatActivityDate(value: string, locale: 'en' | 'zh'): string {
   }).format(date);
 }
 
-function useCreativeAssetHistory(personaId: string) {
+function useCreativeAssetHistory(personaId: string, enabled = true) {
   const scope = useStudioScope();
   const [creativeHistory, setCreativeHistory] = useState<CreativeAssetHistoryRecord[]>([]);
   const [creativeHistoryUnavailable, setCreativeHistoryUnavailable] = useState(false);
@@ -175,12 +178,13 @@ function useCreativeAssetHistory(personaId: string) {
 
   useEffect(() => {
     setCreativeHistory([]);
+    if (!enabled) return;
     setCreativeHistoryUnavailable(false);
     void refreshCreativeHistory();
     const handleHistoryUpdate = () => void refreshCreativeHistory();
     window.addEventListener(CREATIVE_ASSET_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
     return () => window.removeEventListener(CREATIVE_ASSET_HISTORY_UPDATED_EVENT, handleHistoryUpdate);
-  }, [refreshCreativeHistory]);
+  }, [enabled, refreshCreativeHistory]);
 
   return { creativeHistory, creativeHistoryUnavailable, refreshCreativeHistory };
 }
@@ -203,7 +207,7 @@ export function PersonaVisualIdentityDialog({
   onPersonaWrite: () => Promise<void>;
 }) {
   const { t } = useStudioI18n();
-  const { creativeHistory, refreshCreativeHistory } = useCreativeAssetHistory(persona.id);
+  const { creativeHistory, refreshCreativeHistory } = useCreativeAssetHistory(persona.id, open);
   const [imageEditorOpen, setImageEditorOpen] = useState(false);
   const [imageEditorFile, setImageEditorFile] = useState<File | null>(null);
 
@@ -214,19 +218,8 @@ export function PersonaVisualIdentityDialog({
         size="md"
         panelStyle={{ width: '650px' }}
         onClose={onClose}
-        title={(
-          <div className="ras-visual-change__title-row">
-            <span>{t('assets.visualChange.title')}</span>
-            <IconButton
-              tone="ghost"
-              size="sm"
-              className="ras-visual-change__close"
-              aria-label={t('common.close')}
-              onClick={onClose}
-              icon={<X size={18} strokeWidth={1.8} aria-hidden="true" />}
-            />
-          </div>
-        )}
+        title={t('assets.visualChange.title')}
+        closeLabel={t('common.close')}
         description={<span className="ras-visual-change__description">{t('assets.visualChange.description')}</span>}
         panelClassName="ras-visual-change-dialog"
         contentClassName="ras-visual-change-dialog__content"
@@ -291,7 +284,7 @@ export function PersonaVoiceEditorDialog({
   onClose: () => void;
 }) {
   const { t } = useStudioI18n();
-  const { creativeHistory, refreshCreativeHistory } = useCreativeAssetHistory(persona.id);
+  const { creativeHistory, refreshCreativeHistory } = useCreativeAssetHistory(persona.id, open);
 
   return (
     <OverlayShell
@@ -299,20 +292,9 @@ export function PersonaVoiceEditorDialog({
       size="md"
       panelStyle={{ width: '650px' }}
       onClose={onClose}
-      title={(
-        <div className="ras-visual-change__title-row">
-          <span>{t('assets.voiceChange.title')}</span>
-          <IconButton
-            tone="ghost"
-            size="sm"
-            className="ras-visual-change__close"
-            aria-label={t('common.close')}
-            onClick={onClose}
-            icon={<X size={18} strokeWidth={1.8} aria-hidden="true" />}
-          />
-        </div>
-      )}
-      description={<span className="ras-visual-change__description">{t('assets.voiceChange.description')}</span>}
+      title={t('assets.voiceChange.title')}
+        closeLabel={t('common.close')}
+        description={<span className="ras-visual-change__description">{t('assets.voiceChange.description')}</span>}
       panelClassName="ras-visual-change-dialog"
       contentClassName="ras-visual-change-dialog__content"
       footer={(
@@ -363,6 +345,8 @@ export function CreativeAssetActivityFeed({ personaId }: { personaId: string }) 
               </span>
               <span className="ras-asset-activity__label">{t(CREATIVE_HISTORY_LABEL_KEYS[record.kind])}</span>
               <time dateTime={record.createdAt}>{formatActivityDate(record.createdAt, locale)}</time>
+              {record.kind === 'voice-demo-candidate' &&
+                <SavedVoicePlayer url={record.previewUrl} createdAt={record.createdAt} />}
             </li>
           ))}
         </ul>
@@ -395,20 +379,16 @@ function VisualIdentityChangeEditor({
   const scope = useStudioScope();
   const { t } = useStudioI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
   const [mode, setMode] = useState<VisualIdentityMode | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState('');
+  const [purpose, setPurpose] = useState<'portrait' | 'cover'>('portrait');
+  const [generatedRecord, setGeneratedRecord] = useState<CreativeAssetHistoryRecord | null>(null);
+  const selectedRecord = creativeHistory.find(item => item.id === selectedAssetId);
   const [generationResult, setGenerationResult] = useState<RuntimeVisualImageGenerationResult | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
+  const { busy: isGenerating, run: runPicture, cancel: cancelPicture } = useWritingRequest(persona.id);
   const [avatarUrlDraft, setAvatarUrlDraft] = useState(() => persona.avatarUrl || '');
   const [avatarReviewed, setAvatarReviewed] = useState(false);
   const [avatarResult, setAvatarResult] = useState<RealmPersonaAvatarSelectResult | null>(null);
@@ -428,7 +408,7 @@ function VisualIdentityChangeEditor({
     for (const record of creativeHistory) {
       if (
         record.kind === 'voice-demo-candidate'
-        || record.reviewState !== 'owner-reviewed'
+        || record.kind === 'avatar-package-candidate'
         || !record.previewUrl
         || seenUrls.has(record.previewUrl)
       ) continue;
@@ -453,6 +433,7 @@ function VisualIdentityChangeEditor({
   const avatarUrlWritable = buildRealmSelectAvatarInput(avatarUrlDraft) !== null;
 
   function selectMode(nextMode: VisualIdentityMode) {
+    if (mode === 'ai' && nextMode !== 'ai') cancelPicture();
     setMode(nextMode);
     if (nextMode === 'upload') {
       window.setTimeout(() => fileInputRef.current?.click(), 0);
@@ -485,14 +466,21 @@ function VisualIdentityChangeEditor({
   async function generateImageCandidate() {
     const normalizedPrompt = prompt.trim();
     if (!normalizedPrompt || isGenerating) return;
-    setIsGenerating(true);
+    setGeneratedRecord(null);
     setGenerationResult(null);
-    try {
-      const result = await generateReviewedVisualImageCandidate(scope, {
-        ...createVisualImageGenerationDraft(),
-        prompt: normalizedPrompt,
-      }, persona);
-      if (scope.signal.aborted || !mountedRef.current) return;
+    await runPicture(async (captured) => {
+      let result: RuntimeVisualImageGenerationResult;
+      try {
+        result = await generateReviewedVisualImageCandidate(captured, {
+          ...createVisualImageGenerationDraft(),
+          prompt: normalizedPrompt,
+          aspectRatio: purpose === 'portrait' ? '1:1' : '16:9',
+        }, persona);
+      } catch {
+        if (!captured.signal.aborted) nimiToast.danger(t('assets.error.runtimeImageFailed'));
+        return;
+      }
+      if (captured.signal.aborted) return;
       setGenerationResult(result);
       if (result.ok) {
         const previewUrl = result.runtime.previewUrls[0];
@@ -504,23 +492,22 @@ function VisualIdentityChangeEditor({
           label: 'assets.history.runtimeImageCandidate',
           source: result.source,
           ...(previewUrl ? { previewUrl } : {}),
-          detail: result.runtime.artifactIds.join(', ') || result.runtime.artifactUris.join(', '),
+          detail: normalizedPrompt,
           artifactIds: result.runtime.artifactIds,
           ...(result.runtime.traceId ? { traceId: result.runtime.traceId } : {}),
         });
-        if (scope.signal.aborted || !mountedRef.current) return;
+        if (captured.signal.aborted) return;
         if (!persisted.ok) nimiToast.danger(t('assets.history.persistFailed'));
+        else setGeneratedRecord(persisted.record);
         await onHistoryUpdated();
-        if (scope.signal.aborted || !mountedRef.current) return;
+        if (captured.signal.aborted) return;
         nimiToast.success(t('assets.imageGenerated'));
       } else if (isMediaCapabilityUnavailable(result.failure)) {
         nimiToast.info(translateVisualCandidateFailure(result, t));
       } else {
         nimiToast.danger(translateVisualCandidateFailure(result, t));
       }
-    } finally {
-      if (mountedRef.current) setIsGenerating(false);
-    }
+    });
   }
 
   function updateAvatarUrlDraft(value: string) {
@@ -632,13 +619,25 @@ function VisualIdentityChangeEditor({
         </div>
       ) : null}
 
+      {mode === 'assets' && selectedRecord && <ArtworkChoice key={selectedRecord.id} personaId={persona.id} record={selectedRecord} />}
       {mode === 'ai' ? (
         <div className="ras-visual-change__ai" data-testid="visual-ai-composer">
-          <label htmlFor="visual-identity-prompt">{t('assets.visualChange.promptLabel')}</label>
+          <div className="ras-look__actions" role="group" aria-label={t('look.format')}>
+            {(['portrait','cover'] as const).map((role) => <Button key={role} size="sm" disabled={isGenerating}
+              tone={purpose === role ? 'primary' : 'secondary'} aria-pressed={purpose === role}
+              onClick={() => setPurpose(role)}>{t(`look.format.${role}`)}</Button>)}
+          </div>
+          <p className="ras-look-note">{t(`look.prompt.${purpose}`)}</p>
+          <div className="ras-look__actions">
+            <label htmlFor="visual-identity-prompt">{t('assets.visualChange.promptLabel')}</label>
+            {persona.bio.value && !prompt.trim() && <Button tone="ghost" size="sm"
+              onClick={() => setPrompt(persona.bio.value.slice(0, 2000))}>{t('look.useBio')}</Button>}
+          </div>
           <div className="ras-visual-change__composer">
             <textarea
               id="visual-identity-prompt"
-              rows={2}
+              readOnly={isGenerating}
+              rows={5}
               maxLength={2000}
               value={prompt}
               placeholder={t('assets.visualChange.promptPlaceholder')}
@@ -667,6 +666,10 @@ function VisualIdentityChangeEditor({
               />
             </div>
           </div>
+          {isGenerating ? <div className="ras-look__actions">
+            <span role="status">{t('look.generating')}</span>
+            <Button size="sm" tone="secondary" onClick={cancelPicture}>{t('workshop.idea.stop')}</Button>
+          </div> : <p className="ras-look-note">{t('look.sentText')}</p>}
           {generationResult && !generationResult.ok ? (
             <InlineAlert tone="danger" action={generationResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="image" />}>
               {translateVisualCandidateFailure(generationResult, t)}
@@ -675,6 +678,7 @@ function VisualIdentityChangeEditor({
           {generatedPreviewUrl ? (
             <div className="ras-visual-change__generated">
               <img src={generatedPreviewUrl} alt={t('assets.generatedVisualAlt')} />
+              {generatedRecord && <ArtworkChoice personaId={persona.id} record={generatedRecord} />}
             </div>
           ) : null}
         </div>
@@ -780,22 +784,15 @@ function VoiceChangeEditor({
   const scope = useStudioScope();
   const { locale, t } = useStudioI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const mountedRef = useRef(true);
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
   const [mode, setMode] = useState<VoiceChangeMode | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
-  const [voiceDraft, setVoiceDraft] = useState<VoiceDemoCandidateInput>(() => createVoiceDemoCandidateInput(persona));
-  const voices = useStudioVoicePresets();
-  const voiceReady = !voices.loading && !voices.unavailable && voices.voices.some((voice) => voice.voiceId === voiceDraft.presetVoiceId);
+  const [scriptText, setScriptText] = useState(() => createVoiceDemoCandidateInput(persona).scriptText);
+  const { catalogue: voices, value: presetVoiceId, choose, ready: voiceReady, choice, expectedRevision, verify } = useAuditionVoice(persona.id);
+  const voiceDraft = useMemo(() => ({ scriptText, presetVoiceId, expectedRevision }), [scriptText, presetVoiceId, expectedRevision]);
   const [synthesisResult, setSynthesisResult] = useState<RuntimeVoiceDemoSynthesisResult | null>(null);
-  const [isSynthesizing, setIsSynthesizing] = useState(false);
+  const { run, busy: isSynthesizing, cancel } = useWritingRequest(persona.id);
 
   const voiceCandidates = useMemo(() => {
     const seenUrls = new Set<string>();
@@ -816,6 +813,7 @@ function VoiceChangeEditor({
   }, [uploadedPreviewUrl]);
 
   function selectMode(nextMode: VoiceChangeMode) {
+    if (mode === 'ai' && nextMode !== 'ai') cancel();
     setMode(nextMode);
     if (nextMode === 'upload') {
       window.setTimeout(() => fileInputRef.current?.click(), 0);
@@ -842,11 +840,20 @@ function VoiceChangeEditor({
 
   async function synthesizeVoiceDemo() {
     if (!voicePayload.changed || !voiceReady || isSynthesizing) return;
-    setIsSynthesizing(true);
     setSynthesisResult(null);
-    try {
-      const result = await synthesizeReviewedVoiceDemo(scope, voiceDraft, persona);
-      if (scope.signal.aborted || !mountedRef.current) return;
+    await run(async (captured) => {
+      if (!await verify(captured)) {
+        if (!captured.signal.aborted) nimiToast.danger(t('release.presetRecheck'));
+        return;
+      }
+      let result: RuntimeVoiceDemoSynthesisResult;
+      try {
+        result = await synthesizeReviewedVoiceDemo(captured, voiceDraft, persona);
+      } catch {
+        if (!captured.signal.aborted) nimiToast.danger(t('assets.error.runtimeVoiceFailed'));
+        return;
+      }
+      if (captured.signal.aborted) return;
       setSynthesisResult(result);
       if (result.ok) {
         const previewUrl = result.runtime.previewUrls[0];
@@ -858,13 +865,14 @@ function VoiceChangeEditor({
           label: 'assets.history.voiceDemoCandidate',
           source: result.source,
           ...(previewUrl ? { previewUrl } : {}),
-          detail: result.runtime.artifactIds.join(', '),
+          detail: voiceDraft.scriptText.trim(),
+          voiceChoice: choice,
           artifactIds: result.runtime.artifactIds,
           ...(result.runtime.traceId ? { traceId: result.runtime.traceId } : {}),
         });
-        if (scope.signal.aborted || !mountedRef.current) return;
+        if (captured.signal.aborted) return;
         await onHistoryUpdated();
-        if (scope.signal.aborted || !mountedRef.current) return;
+        if (captured.signal.aborted) return;
         if (!persisted.ok) nimiToast.danger(t('assets.history.persistFailed'));
         nimiToast.success(t('assets.voiceGenerated'));
       } else if (isMediaCapabilityUnavailable(result.failure)) {
@@ -872,9 +880,7 @@ function VoiceChangeEditor({
       } else {
         nimiToast.danger(translateVoiceCandidateFailure(result, t));
       }
-    } finally {
-      if (mountedRef.current) setIsSynthesizing(false);
-    }
+    });
   }
 
   return (
@@ -949,7 +955,7 @@ function VoiceChangeEditor({
                   <AudioLines size={18} strokeWidth={1.8} />
                 </span>
                 <span className="ras-voice-change__candidate-copy">
-                  <strong>{t(CREATIVE_HISTORY_LABEL_KEYS[record.kind])}</strong>
+                  <strong>{voiceSampleScript(record) || t(CREATIVE_HISTORY_LABEL_KEYS[record.kind])}</strong>
                   <span>{formatActivityDate(record.createdAt, locale)}</span>
                 </span>
                 {selected ? <i aria-hidden="true"><Check size={14} strokeWidth={2.2} /></i> : null}
@@ -976,8 +982,8 @@ function VoiceChangeEditor({
 
       {mode === 'ai' ? (
         <div className="ras-visual-change__ai" data-testid="voice-ai-composer">
-          <StudioVoiceSelector catalogue={voices} value={voiceDraft.presetVoiceId} disabled={isSynthesizing}
-            onChange={(presetVoiceId) => { setVoiceDraft((current) => ({ ...current, presetVoiceId })); setSynthesisResult(null); }} />
+          <StudioVoiceSelector dialog catalogue={voices} value={voiceDraft.presetVoiceId} disabled={isSynthesizing}
+            onChange={(presetVoiceId) => { choose(presetVoiceId); setSynthesisResult(null); }} />
           <label htmlFor="voice-demo-script">{t('assets.voiceChange.scriptLabel')}</label>
           <div className="ras-visual-change__composer">
             <textarea
@@ -988,7 +994,7 @@ function VoiceChangeEditor({
               value={voiceDraft.scriptText}
               placeholder={t('assets.voiceChange.scriptPlaceholder')}
               onChange={(event) => {
-                setVoiceDraft((current) => ({ ...current, scriptText: event.currentTarget.value }));
+                setScriptText(event.currentTarget.value);
                 setSynthesisResult(null);
               }}
             />
@@ -1012,6 +1018,10 @@ function VoiceChangeEditor({
               />
             </div>
           </div>
+          {isSynthesizing && <div className="ras-opening__actions">
+            <span role="status">{t('opening.recording')}</span>
+            <Button tone="secondary" size="sm" onClick={cancel}>{t('workshop.idea.stop')}</Button>
+          </div>}
           <InlineAlert tone={voicePayload.changed ? 'info' : 'warning'}>
             {voicePayload.changed ? t('assets.voiceNotice') : t(voiceDraft.scriptText.trim() ? 'voiceConfig.preset.choose' : 'assets.error.voiceDemoScriptMissing')}
           </InlineAlert>

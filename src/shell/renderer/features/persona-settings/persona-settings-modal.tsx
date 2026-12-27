@@ -10,13 +10,6 @@ import { useStudioI18n } from '@renderer/i18n/use-studio-i18n.js';
 import type { OwnerPortfolioPersonaDetail } from '@renderer/features/portfolio/portfolio-data.js';
 import { PersonaSettingsForm } from '@renderer/features/portfolio/OwnerPortfolio.settings.js';
 
-/**
- * Settings editor dialog opened from the entry points inside the persona
- * workspace frame (hero edit action, overview edit-profile action). Hosts the
- * editable public-profile form without a dialog header, so the profile
- * section is the first thing the owner sees; the settings tab itself stays a
- * read-only overview. Closing with unsaved changes asks before discarding.
- */
 export function PersonaSettingsModal({
   persona,
   open,
@@ -34,6 +27,7 @@ export function PersonaSettingsModal({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState<string | null>(null);
   const [formDirty, setFormDirty] = useState(false);
@@ -42,7 +36,7 @@ export function PersonaSettingsModal({
     && persona.visibility.status === 'available' && persona.visibility.value === 'private';
 
   function requestClose() {
-    if (deleting) return;
+    if (deleting || saving) return;
     if (formDirty) {
       setDiscardConfirmOpen(true);
       return;
@@ -51,7 +45,7 @@ export function PersonaSettingsModal({
   }
 
   async function deletePersona() {
-    if (!canDelete || deleting) return;
+    if (!canDelete || deleting || saving || !connected) return;
     setDeleting(true);
     setDeleteFailure(null);
     try {
@@ -73,21 +67,21 @@ export function PersonaSettingsModal({
       <OverlayShell
         open={open}
         kind="dialog"
-        size="md"
+        size="lg"
         onClose={requestClose}
         panelClassName="ras-settings-dialog"
         contentClassName="ras-settings-dialog__content"
         data-testid="persona-settings-dialog"
       >
         <DialogTitle className="sr-only">{t('settings.section.profile')}</DialogTitle>
-        <PersonaSettingsForm persona={persona} onPersonaWrite={onPersonaWrite} onDirtyChange={setFormDirty} />
+        <PersonaSettingsForm persona={persona} onPersonaWrite={onPersonaWrite} onDirtyChange={setFormDirty} onSavingChange={setSaving} onClose={requestClose} />
         {deleteFailure ? (
           <InlineAlert tone="danger">
             {t('persona.failure.sanitized', { reason: t(failureKindCopyKey(deleteFailure)) })}
           </InlineAlert>
         ) : null}
         {canDelete ? (
-          <Button tone="danger" disabled={!connected || deleting} onClick={() => setConfirmOpen(true)}>
+          <Button tone="danger" disabled={!connected || deleting || saving} onClick={() => setConfirmOpen(true)}>
             {t('persona.delete.action')}
           </Button>
         ) : null}

@@ -1,22 +1,26 @@
+import { StudioPictures, VoiceSamples } from './identity-choices.js';
+import { useStudioMedia } from '../portfolio/use-studio-identity.js';
+import { useWritingRequest } from '../portfolio/use-writing-request.js';
+import { SavedVoicePlayer } from '../portfolio/saved-voice-player.js';
+import { useLocalCreativeAssetHistory, type LocalCreativeAssetHistoryState } from '../portfolio/use-local-creative-asset-history.js';
 import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.asset.r003
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Image, Mic2, PlayCircle } from 'lucide-react';
 import { Avatar, Button, FieldShell, InlineAlert, nimiToast, StatusBadge, Surface, TextareaField } from '@nimiplatform/kit/ui';
 import {
   PersonaShell,
-  WorkspaceIntro,
   useOpenPersonaVisualIdentityEditor,
   useOpenPersonaVoiceEditor,
 } from '@renderer/features/persona-detail/persona-shell.js';
 import { synthesizeReviewedVoiceDemo, type RuntimeVoiceDemoSynthesisResult } from '@renderer/features/portfolio/portfolio-client.js';
-import { appendLocalCreativeAssetHistory } from '@renderer/features/portfolio/creative-asset-history.js';
+import { appendLocalCreativeAssetHistory, voiceSampleScript } from '@renderer/features/portfolio/creative-asset-history.js';
 import { buildReviewedVoiceDemoCandidatePayload, type VoiceDemoCandidateInput } from '@renderer/features/portfolio/media-voice-candidate.js';
 import type { OwnerPortfolioPersonaDetail, SettingField } from '@renderer/features/portfolio/portfolio-data.js';
 import { useStudioI18n } from '@renderer/i18n/use-studio-i18n.js';
-import { StudioVoiceSelector, useStudioVoicePresets } from '../portfolio/studio-voice-selector.js';
+import { StudioVoiceSelector, useAuditionVoice } from '../portfolio/studio-voice-selector.js';
 
 function translateVoiceFailure(
   result: Extract<RuntimeVoiceDemoSynthesisResult, { ok: false }>,
@@ -45,9 +49,11 @@ function hasValue(field: SettingField): boolean {
   return field.status === 'available' && field.value.trim().length > 0;
 }
 
-function VisualIdentitySection({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
+function VisualIdentitySection({ persona, history }: { persona: OwnerPortfolioPersonaDetail; history: LocalCreativeAssetHistoryState }) {
   const { t } = useStudioI18n();
   const openVisualIdentityEditor = useOpenPersonaVisualIdentityEditor();
+  const portrait = useStudioMedia(persona.id, 'portrait', 'display');
+  const cover = useStudioMedia(persona.id, 'cover', 'display');
   const coverAvailable = hasValue(persona.profileCoverUrl);
   const coverSourceGap = persona.profileCoverUrl.status === 'source-unavailable';
 
@@ -56,7 +62,7 @@ function VisualIdentitySection({ persona }: { persona: OwnerPortfolioPersonaDeta
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar
-            src={persona.avatarUrl ?? null}
+            src={portrait.url || persona.avatarUrl}
             alt={persona.displayName.value || t('persona.header.personaCharacterAlt')}
             size="lg"
             shape="circle"
@@ -78,54 +84,58 @@ function VisualIdentitySection({ persona }: { persona: OwnerPortfolioPersonaDeta
         </Button>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <StatusBadge tone={persona.avatarUrl ? 'success' : 'neutral'}>
-          {persona.avatarUrl ? t('identity.visual.avatarSet') : t('identity.visual.avatarMissing')}
+        <StatusBadge tone={portrait.url || persona.avatarUrl ? 'success' : 'neutral'}>
+          {portrait.url ? t(portrait.boundOriginal ? 'release.linkedAvatar' : 'look.portrait') : persona.avatarUrl ? t('identity.visual.avatarSet') : t('identity.visual.avatarMissing')}
         </StatusBadge>
-        <StatusBadge tone={coverAvailable ? 'success' : coverSourceGap ? 'warning' : 'neutral'}>
-          {coverAvailable
+        <StatusBadge tone={cover.url || coverAvailable ? 'success' : coverSourceGap ? 'warning' : 'neutral'}>
+          {cover.url ? t(cover.boundOriginal ? 'release.linkedCover' : 'look.cover') : coverAvailable
             ? t('identity.visual.coverAvailable')
             : coverSourceGap
               ? t('identity.visual.coverSourceUnavailable')
               : t('identity.visual.coverMissing')}
         </StatusBadge>
       </div>
+      <p className="ras-look-note">{t('look.private')}</p>
+      {(portrait.unavailable || cover.unavailable) && <InlineAlert tone="warning">{t('look.loadFailure')}</InlineAlert>}
+      <StudioPictures personaId={persona.id} records={history.records} />
     </Surface>
   );
 }
 
-function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
+function VoiceDemoSection({ persona, history }: { persona: OwnerPortfolioPersonaDetail; history: LocalCreativeAssetHistoryState }) {
   const scope = useStudioScope();
   const connected = useStudioConnected();
   const { t } = useStudioI18n();
   const navigate = useNavigate();
   const openVoiceEditor = useOpenPersonaVoiceEditor();
-  const [draft, setDraft] = useState<VoiceDemoCandidateInput>(() => createVoiceDraft(persona));
+  const [scriptText, setScriptText] = useState(() => createVoiceDraft(persona).scriptText);
+  const { catalogue: voices, value: presetVoiceId, choose, ready: voiceReady, choice, expectedRevision, verify } = useAuditionVoice(persona.id);
+  const draft = useMemo(() => ({ scriptText, presetVoiceId, expectedRevision }), [scriptText, presetVoiceId, expectedRevision]);
   const [result, setResult] = useState<RuntimeVoiceDemoSynthesisResult | null>(null);
-  const [isSynthesizing, setIsSynthesizing] = useState(false);
-  const activePersonaRef = useRef({ id: persona.id, mounted: true });
-  if (activePersonaRef.current.id !== persona.id) {
-    activePersonaRef.current = { id: persona.id, mounted: true };
-  }
-  useEffect(() => {
-    activePersonaRef.current.mounted = true;
-    return () => {
-      activePersonaRef.current.mounted = false;
-    };
-  }, []);
-  const voices = useStudioVoicePresets();
-  const voiceReady = !voices.loading && !voices.unavailable && voices.voices.some((voice) => voice.voiceId === draft.presetVoiceId);
+  const { run, busy: isSynthesizing, cancel } = useWritingRequest(persona.id);
+  const latest = history.records.find((record) => record.kind === 'voice-demo-candidate');
+  const [synthesisFailed, setSynthesisFailed] = useState(false);
   const payload = useMemo(() => buildReviewedVoiceDemoCandidatePayload(draft, persona), [persona, draft]);
   const previewUrl = result?.ok ? result.runtime.previewUrls[0] || '' : '';
   const voiceConfigured = Boolean(persona.voice?.voiceId || persona.voice?.description || persona.voice?.speechModelId);
 
   async function synthesizeVoiceDemo() {
     if (!voiceReady || isSynthesizing) return;
-    const requestScope = activePersonaRef.current;
-    setIsSynthesizing(true);
     setResult(null);
-    try {
-      const next = await synthesizeReviewedVoiceDemo(scope, draft, persona);
-      if (scope.signal.aborted || !activePersonaRef.current.mounted || activePersonaRef.current !== requestScope) return;
+    setSynthesisFailed(false);
+    await run(async (captured) => {
+      if (!await verify(captured)) {
+        if (!captured.signal.aborted) nimiToast.danger(t('release.presetRecheck'));
+        return;
+      }
+      let next: RuntimeVoiceDemoSynthesisResult;
+      try {
+        next = await synthesizeReviewedVoiceDemo(captured, draft, persona);
+      } catch {
+        if (!captured.signal.aborted) setSynthesisFailed(true);
+        return;
+      }
+      if (captured.signal.aborted) return;
       setResult(next);
       if (next.ok) {
         nimiToast.success(t('voiceConfig.generated'));
@@ -137,11 +147,12 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
           label: 'assets.history.voiceDemoCandidate',
           source: next.source,
           ...(next.runtime.previewUrls[0] ? { previewUrl: next.runtime.previewUrls[0] } : {}),
-          detail: next.runtime.artifactIds.join(', '),
+          detail: draft.scriptText.trim(),
+          voiceChoice: choice,
           artifactIds: next.runtime.artifactIds,
           ...(next.runtime.traceId ? { traceId: next.runtime.traceId } : {}),
         });
-        if (!scope.signal.aborted && activePersonaRef.current.mounted && activePersonaRef.current === requestScope && !persisted.ok) {
+        if (!captured.signal.aborted && !persisted.ok) {
           nimiToast.danger(t('assets.history.persistFailed'));
         }
       } else {
@@ -155,16 +166,12 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
           nimiToast.danger(translateVoiceFailure(next, t));
         }
       }
-    } finally {
-      if (activePersonaRef.current.mounted && activePersonaRef.current === requestScope) {
-        setIsSynthesizing(false);
-      }
-    }
+    });
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <Surface tone="card" padding="lg" className="ras-radius-xl">
+    <div className="ras-audition-grid">
+      <Surface tone="card" padding="lg" className="ras-radius-xl ras-audition-form">
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <Mic2 size={19} strokeWidth={1.8} aria-hidden="true" />
@@ -180,8 +187,15 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
         <p className="m-0 mt-2 text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-muted)]">
           {t('voiceConfig.demo.description')}
         </p>
+        {latest && !latest.voiceChoice && !previewUrl && (
+          <div className="ras-latest-voice">
+            <strong>{t('workshop.voice.latest')}</strong>
+            <SavedVoicePlayer url={latest.previewUrl} createdAt={latest.createdAt} script={voiceSampleScript(latest)} />
+          </div>
+        )}
+        {history.unavailable && <InlineAlert tone="warning">{t('assets.history.unavailable')}</InlineAlert>}
         <StudioVoiceSelector catalogue={voices} value={draft.presetVoiceId} disabled={isSynthesizing}
-          onChange={(presetVoiceId) => { setDraft((current) => ({ ...current, presetVoiceId })); setResult(null); }} />
+          onChange={(presetVoiceId) => { choose(presetVoiceId); setResult(null); }} />
         <FieldShell label={t('voiceConfig.script.label')} message={t('voiceConfig.script.message')}>
           <TextareaField
             value={draft.scriptText}
@@ -189,14 +203,12 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
             readOnly={isSynthesizing}
             placeholder={t('voiceConfig.script.placeholder')}
             onChange={(event) => {
-              setDraft((current) => ({ ...current, scriptText: event.currentTarget.value }));
+              setScriptText(event.currentTarget.value);
               setResult(null);
             }}
           />
         </FieldShell>
-        <InlineAlert tone={payload.changed ? 'info' : 'warning'}>
-          {payload.changed ? t('voiceConfig.ready') : t(draft.scriptText.trim() ? 'voiceConfig.preset.choose' : 'voiceConfig.scriptRequired')}
-        </InlineAlert>
+        {!draft.scriptText.trim() && <InlineAlert tone="warning">{t('voiceConfig.scriptRequired')}</InlineAlert>}
         <div className="mt-3 flex flex-wrap gap-3">
           <Button
             tone="primary"
@@ -206,6 +218,10 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
           >
             {t('voiceConfig.generate')}
           </Button>
+          {isSynthesizing && <>
+            <span role="status">{t('opening.recording')}</span>
+            <Button tone="secondary" onClick={cancel}>{t('workshop.idea.stop')}</Button>
+          </>}
           <Button tone="secondary" onClick={() => navigate(`/portfolio/${persona.id}/posts/manage`)}>
             {t('voiceConfig.openDraftBox')}
           </Button>
@@ -219,6 +235,7 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
             <audio src={previewUrl} controls className="w-full" />
           </div>
         ) : null}
+        {synthesisFailed && <InlineAlert tone="danger">{t('assets.error.runtimeVoiceFailed')}</InlineAlert>}
         {result && !result.ok ? (
           <InlineAlert tone="danger" className="mt-3" action={result.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="voice" />}>
             {translateVoiceFailure(result, t)}
@@ -227,32 +244,28 @@ function VoiceDemoSection({ persona }: { persona: OwnerPortfolioPersonaDetail })
       </Surface>
 
       <Surface tone="card" padding="md" className="content-start">
-        <h2 className="m-0 text-[length:var(--nimi-type-body-size)] font-semibold">{t('voiceConfig.boundary.title')}</h2>
+        <VoiceSamples personaId={persona.id} records={history.records} />
+        <details className="ras-voice-notes">
+        <summary>{t('voiceConfig.boundary.title')}</summary>
         <p className="m-0 mt-2 text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-muted)]">
           {t('voiceConfig.boundary.description')}
         </p>
         <InlineAlert tone="info" className="mt-3">
           {t('voiceConfig.boundary.alert')}
         </InlineAlert>
+        </details>
       </Surface>
     </div>
   );
 }
 
 function IdentityBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
-  const { t } = useStudioI18n();
+  const history = useLocalCreativeAssetHistory(persona.id);
 
   return (
     <>
-      <WorkspaceIntro
-        title={t('identity.title')}
-        badges={
-          <StatusBadge tone="warning">{t('voiceConfig.localBadge')}</StatusBadge>
-        }
-        description={t('identity.description')}
-      />
-      <VisualIdentitySection persona={persona} />
-      <VoiceDemoSection key={persona.id} persona={persona} />
+      <VisualIdentitySection persona={persona} history={history} />
+      <VoiceDemoSection key={persona.id} persona={persona} history={history} />
     </>
   );
 }

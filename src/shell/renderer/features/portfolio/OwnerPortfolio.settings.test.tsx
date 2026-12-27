@@ -49,3 +49,26 @@ describe('owner settings editor read baseline', () => {
     expect(screen.queryByDisplayValue('New server greeting')).toBeNull();
   });
 });
+
+it('shows which fields will be saved, restores the clean state, and keeps AI instructions out of profile changes', async () => {
+  await ensureStudioI18nInitialized().changeLanguage('en');
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  readSettings.mockResolvedValueOnce(settings('Original line'));
+  const router = createMemoryRouter([{ path: '/', element: (
+    <StudioNavigationGuardProvider><PersonaSettingsForm persona={ownerPersonaDetail()} onPersonaWrite={vi.fn()} mode="page" /></StudioNavigationGuardProvider>
+  ) }], { initialEntries: [{ pathname: '/', state: { focusGreeting: true } }] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  const line = await screen.findByDisplayValue('Original line');
+  expect(document.activeElement).toBe(line);
+  const save = screen.getByRole('button', { name: 'Save changes to Realm' }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  fireEvent.change(line, { target: { value: 'The fog is lifting.' } });
+  expect(screen.getByText('Changes to save · 1')).toBeTruthy();
+  expect(screen.getByRole('banner').textContent).toContain('Opening line');
+  expect(save.disabled).toBe(false);
+  fireEvent.change(line, { target: { value: 'Original line' } });
+  fireEvent.click(screen.getByText('Suggest edits with AI'));
+  fireEvent.change(screen.getByRole('textbox', { name: 'What would you like to change?' }), { target: { value: 'Quieter' } });
+  expect(save.disabled).toBe(true);
+  expect(screen.getByText(/Your editing request stays here/)).toBeTruthy();
+});

@@ -1,9 +1,12 @@
+import { reconcileSettings, type Resolutions } from './settings-reconcile.js';
+import { useWritingRequest } from './use-writing-request.js';
 import { StudioModelRecovery } from './studio-model-recovery.js';
-import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
+import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useStudioNavigationGuard } from '../../app-shell/studio-navigation-guard.js';
+import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Sparkles } from 'lucide-react';
+import { Check, Sparkles, X } from 'lucide-react';
 import {
   Button,
   FieldShell,
@@ -36,6 +39,8 @@ import {
   adoptSettingsSuggestions,
   type OwnerPersonaSettingsDraft,
 } from './setting-proposal.js';
+import { useStudioMedia } from './use-studio-identity.js';
+import { OpeningWorkshop } from '../persona-workshop/opening-workshop.js';
 import { CharacterPreview } from '../persona-workshop/character-preview.js';
 import { CharacterWritingFields } from '../persona-workshop/character-writing-fields.js';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
@@ -51,9 +56,8 @@ const SUGGESTION_LABELS = {
   boundariesText: 'workshop.character.boundariesText',
 } as const satisfies Record<string, StudioCopyKey>;
 type SuggestionField = keyof typeof SUGGESTION_LABELS;
-const SAVED_FIELDS = [...Object.keys(SUGGESTION_LABELS), 'handle', 'worldId'] as Array<
-  keyof OwnerPersonaSettingsDraft
->;
+const FIELD_LABELS = { ...SUGGESTION_LABELS, handle: 'settingField.handle', worldId: 'settings.worldLabel' } as const;
+const SAVED_FIELDS = Object.keys(FIELD_LABELS) as Array<keyof typeof FIELD_LABELS>;
 
 export function SettingsSectionHead({
   icon,
@@ -94,21 +98,48 @@ export function PersonaSettingsForm({
   persona,
   onPersonaWrite,
   onDirtyChange,
+  onSavingChange,
+  onClose,
   mode = 'dialog',
 }: {
   persona: OwnerPortfolioPersonaDetail;
   onPersonaWrite: () => Promise<void>;
+  onClose?: () => void;
+  onSavingChange?: (saving: boolean) => void;
   onDirtyChange?: (dirty: boolean) => void;
   mode?: 'page' | 'dialog';
 }) {
   const scope = useStudioScope();
+  const portrait = useStudioMedia(persona.id, 'portrait', 'display');
+  const connected = useStudioConnected();
   const { t, locale } = useStudioI18n();
   const id = useId();
-  const [tab, setTab] = useState('profile');
   const [base, setBase] = useState<RealmOwnerPersonaSettings | null>(null);
+  const location = useLocation();
+  const focusWorld = useRef(mode === 'page' && location.state?.focusWorld === true);
+  const focusGreeting = useRef(mode === 'page' && location.state?.focusGreeting === true);
+  useEffect(() => {
+    if (base && focusWorld.current) {
+      const chooser = document.getElementById(id + '-world') as HTMLDetailsElement | null;
+      if (chooser) {
+        focusWorld.current = false;
+        chooser.open = true;
+        chooser.scrollIntoView({ block: 'center' });
+        chooser.querySelector('summary')?.focus({ preventScroll: true });
+      }
+    }
+    if (base && focusGreeting.current) {
+      focusGreeting.current = false;
+      document.getElementById(id + '-greeting')?.focus();
+    }
+  }, [base, id]);
+  const [tab, setTab] = useState('profile');
   const [draft, setDraft] = useState<OwnerPersonaSettingsDraft | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [isReviewing, setIsReviewing] = useState(false);
+  const [conflict, setConflict] = useState<RealmOwnerPersonaSettings>();
+  const [choices, setChoices] = useState<Resolutions>({});
+  const merge = conflict && base && draft ? reconcileSettings(base, draft, conflict, choices) : null;
+  const { busy: isReviewing, run: requestReview, cancel: stopReview } = useWritingRequest(persona.id);
   const [aiRequestFailed, setAiRequestFailed] = useState(false);
   const [reviewResult, setReviewResult] = useState<RuntimeOwnerSettingsProposalResult | null>(null);
   const [reviewBase, setReviewBase] = useState<OwnerPersonaSettingsDraft | null>(null);
@@ -142,35 +173,37 @@ export function PersonaSettingsForm({
     () => (draft && base ? buildRealmOwnerPersonaSettingsUpdateInput(draft, base) : null),
     [draft, base],
   );
-  const dirty = useMemo(() => {
-    if (!draft || !base) return false;
+  const changes = useMemo(() => {
+    if (!draft || !base) return [];
     const original = createOwnerPersonaSettingsDraft(base);
-    return SAVED_FIELDS.some((key) => draft[key] !== original[key]);
+    return SAVED_FIELDS.filter((key) => draft[key] !== original[key]);
   }, [draft, base]);
+  const dirty = changes.length > 0;
   useStudioNavigationGuard('profile', dirty || Boolean(draft?.naturalLanguageIntent.trim()), isSaving);
   useEffect(() => {
     onDirtyChange?.(dirty || Boolean(draft?.naturalLanguageIntent.trim()));
   }, [dirty, draft?.naturalLanguageIntent, onDirtyChange]);
 
   function updateDraft(patch: Partial<OwnerPersonaSettingsDraft>) {
+    if (conflict) setChoices({});
     setDraft((current) => (current ? { ...current, ...patch } : current));
     setSaveMessage(null);
   }
   async function suggest() {
-    if (!draft || !base || isReviewing || !draft.naturalLanguageIntent.trim()) return;
-    setIsReviewing(true);
+    if (!connected || !draft || !base || isReviewing || !draft.naturalLanguageIntent.trim()) return;
+
     setAiRequestFailed(false);
     setReviewResult(null);
     setAppliedKeys(new Set());
     setReviewBase({ ...draft });
-    try {
-      const result = await proposeReviewedPortfolioPersonaSettings(scope, persona, draft, base, undefined, locale);
-      if (mounted.current) setReviewResult(result);
-    } catch {
-      if (mounted.current) setAiRequestFailed(true);
-    } finally {
-      if (mounted.current) setIsReviewing(false);
-    }
+    await requestReview(async (captured) => {
+      try {
+        const result = await proposeReviewedPortfolioPersonaSettings(captured, persona, draft, base, undefined, locale);
+        if (!captured.signal.aborted) setReviewResult(result);
+      } catch {
+        if (!captured.signal.aborted) setAiRequestFailed(true);
+      }
+    });
   }
   const suggestions = reviewResult?.ok ? reviewResult.proposal.draftPatch : {};
   const suggestionKeys = Object.keys(suggestions) as SuggestionField[];
@@ -186,14 +219,26 @@ export function PersonaSettingsForm({
     setSaveMessage(null);
     setAppliedKeys((current) => new Set([...current, ...adopted.applied]));
   }
+  async function compareLatest() {
+    const fresh = await settingsQuery.refetch();
+    if (!mounted.current || scope.signal.aborted) return;
+    if (fresh.data && !fresh.isError && fresh.data.id === persona.id) {
+      setConflict(fresh.data);
+      setChoices({});
+    }
+  }
+
   async function save() {
-    if (!draft || !base || !built?.ok || isSaving) return;
+    if (conflict || !connected || !draft || !base || !built?.ok || isSaving || isReviewing) return;
+    onSavingChange?.(true);
     setIsSaving(true);
     setSaveMessage(null);
     try {
       const result = await updateReviewedPortfolioPersonaSettings(scope, persona, draft, base);
       if (!mounted.current) return;
       if (!result.ok) {
+        if (result.failure === 'content-conflict') await compareLatest();
+        if (!mounted.current) return;
         setSaveMessage(
           result.failure === 'content-conflict'
             ? t('workshop.save.conflict')
@@ -218,7 +263,7 @@ export function PersonaSettingsForm({
     } catch {
       if (mounted.current) setSaveMessage(t('common.operationFailed'));
     } finally {
-      if (mounted.current) setIsSaving(false);
+      if (mounted.current) { setIsSaving(false); onSavingChange?.(false); }
     }
   }
   if (!draft || !base) {
@@ -241,30 +286,61 @@ export function PersonaSettingsForm({
   }
   const worldOptions = (worldsQuery.data || []).map((world) => ({
     value: world.id,
-    label: world.name || t('shared.worldUnavailable'),
+    label: (world.name || t('shared.worldUnavailable')) + (['public','private','unlisted','system'].includes(world.status ?? '')
+      ? ' · ' + t(('visibility.value.' + world.status) as StudioCopyKey) : ''),
     disabled: !world.name,
   }));
   if (draft.worldId && !worldOptions.some((option) => option.value === draft.worldId))
     worldOptions.unshift({ value: draft.worldId, label: persona.world.value || t('shared.worldUnavailable'), disabled: true });
+  const changeLabels = changes.map((key) => t(FIELD_LABELS[key]));
   const invalidWriting = built && !built.ok && built.errors.includes('character-writing-invalid');
   return (
     <div className={`ras-maintenance ras-maintenance--${mode}`}>
-      <div className="ras-workshop-heading">
-        <span className="ras-workshop-eyebrow">{t('workshop.hub.eyebrow')}</span>
-        <h2>{t('workshop.maintain.title')}</h2>
-        <p>{t('workshop.maintain.description')}</p>
-      </div>
-      <footer className="ras-maintenance-savebar">
-        <span role="status">{t(dirty ? 'workshop.save.dirty' : 'workshop.save.clean')}</span>
-        <Button
-          tone="primary"
-          disabled={!built?.ok || isSaving}
-          loading={isSaving}
-          onClick={() => void save()}
-        >
+      <header className="ras-maintenance-savebar">
+        <div>
+          <h2>{t('workshop.maintain.edit', { name: base.displayName || t('common.notSet') })}</h2>
+          <span role="status">
+            {dirty && built && !built.ok && built.failure === 'owner-settings-no-changes'
+              ? t('workshop.maintain.noChange')
+              : dirty ? t('workshop.maintain.changes', { total: changeLabels.length })
+              : t(draft.naturalLanguageIntent.trim() ? 'workshop.maintain.aiOnly' : 'workshop.save.clean')}
+          </span>
+          {dirty && built?.ok && <span className="ras-maintenance-fields">{changeLabels.join(' · ')}</span>}
+        </div>
+        <Button tone="primary" disabled={!connected || !built?.ok || isSaving || isReviewing || !!conflict}
+          loading={isSaving} onClick={() => void save()}>
           {t('workshop.save.action')}
         </Button>
-      </footer>
+        {onClose && <Button tone="ghost" size="sm" aria-label={t('common.close')} disabled={isSaving} onClick={onClose}>
+          <X size={18} aria-hidden="true" />
+        </Button>}
+      </header>
+      {conflict && merge && <section className="ras-merge" aria-live="polite">
+        <strong>{t('release.conflictTitle', { number: conflict.persona.contentRevision })}</strong>
+        <p>{t('release.conflictHelp')}</p>
+        <p>{t('release.visibility')} · {t(('visibility.value.' + conflict.visibility) as StudioCopyKey)}</p>
+        {merge.updated.map(key => <div key={key}>
+          <strong>{t(FIELD_LABELS[key])}</strong>
+          {merge.conflicts.includes(key) ? <div className="ras-merge-options">
+            {(['mine','latest'] as const).map(side => <button key={side} type="button" aria-pressed={choices[key] === side}
+              onClick={() => setChoices({ ...choices, [key]: side })}>
+              <span>{t(side === 'mine' ? 'release.mine' : 'release.theirs')}</span>
+              {(side === 'mine' ? draft[key] : merge.latest[key]) || t('common.notSet')}
+            </button>)}
+          </div> : <p>{merge.latest[key] || t('common.notSet')}</p>}
+        </div>)}
+        <Button size="sm" disabled={!merge.resolved || isReviewing || isSaving} onClick={() => {
+          setDraft(merge.merged);
+          setBase(conflict);
+          setConflict(undefined);
+          setChoices({});
+          setReviewResult(null);
+          setReviewBase(null);
+          setSaveMessage(t('release.merged'));
+        }}>{t('release.merge')}</Button>
+        <Button size="sm" tone="ghost" onClick={() => void compareLatest()}>{t('release.compare')}</Button>
+      </section>}
+      {base.visibility !== 'private' && dirty && <InlineAlert tone="warning">{t('release.liveEdit')}</InlineAlert>}
       {saveMessage ? (
         <InlineAlert tone="warning" className="ras-workshop-save-message">
           {saveMessage}
@@ -272,58 +348,56 @@ export function PersonaSettingsForm({
       ) : null}
       <div className="ras-workshop-layout">
         <div className="ras-maintenance__main">
-          <Surface tone="panel" padding="none" className="ras-writing-partner">
-            <div className="ras-writing-partner__heading">
-              <Sparkles size={20} strokeWidth={1.7} aria-hidden="true" />
-              <div>
-                <h3>{t('workshop.ai.title')}</h3>
-                <p>{t('workshop.ai.description')}</p>
+          <details className="ras-ai-editor">
+            <summary><Sparkles size={17} aria-hidden="true" />{t('workshop.maintain.ai')}</summary>
+            <div className="ras-writing-partner">
+              <p>{t('workshop.ai.description')}</p>
+              <div className="ras-writing-partner__presets">
+                {(['warmer', 'distinct', 'greeting'] as const).map((key) => (
+                  <Button
+                    key={key}
+                    tone="secondary"
+                    size="sm"
+                    disabled={isReviewing || isSaving}
+                    onClick={() =>
+                      updateDraft({ naturalLanguageIntent: t(`workshop.ai.${key}Intent`) })
+                    }
+                  >
+                    {t(`workshop.ai.${key}`)}
+                  </Button>
+                ))}
               </div>
-            </div>
-            <div className="ras-writing-partner__presets">
-              {(['warmer', 'distinct', 'greeting'] as const).map((key) => (
-                <Button
-                  key={key}
-                  tone="secondary"
-                  size="sm"
-                  disabled={isReviewing || isSaving}
-                  onClick={() =>
-                    updateDraft({ naturalLanguageIntent: t(`workshop.ai.${key}Intent`) })
+              <FieldShell label={<label htmlFor={`${id}-intent`}>{t('workshop.ai.intent')}</label>}>
+                <TextareaField
+                  id={`${id}-intent`}
+                  rows={3}
+                  value={draft.naturalLanguageIntent}
+                  readOnly={isReviewing || isSaving}
+                  placeholder={t('workshop.ai.placeholder')}
+                  onChange={(event) =>
+                    updateDraft({ naturalLanguageIntent: event.currentTarget.value })
                   }
+                />
+              </FieldShell>
+              <div className="ras-writing-partner__actions">
+                {isReviewing && <Button tone="secondary" onClick={stopReview}>{t('workshop.idea.stop')}</Button>}
+                <Button
+                  tone="primary"
+                  loading={isReviewing}
+                  disabled={!connected || isSaving || !draft.naturalLanguageIntent.trim()}
+                  leadingIcon={<Sparkles size={15} aria-hidden="true" />}
+                  onClick={() => void suggest()}
                 >
-                  {t(`workshop.ai.${key}`)}
+                  {t(isReviewing ? 'workshop.ai.generating' : 'workshop.ai.generate')}
                 </Button>
-              ))}
+              </div>
+              {aiRequestFailed || (reviewResult && !reviewResult.ok) ? (
+                <InlineAlert tone="warning" action={reviewResult && !reviewResult.ok && reviewResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="main" />}>
+                  {t('workshop.ai.failed')}
+                </InlineAlert>
+              ) : null}
             </div>
-            <FieldShell label={<label htmlFor={`${id}-intent`}>{t('workshop.ai.intent')}</label>}>
-              <TextareaField
-                id={`${id}-intent`}
-                rows={3}
-                value={draft.naturalLanguageIntent}
-                readOnly={isReviewing || isSaving}
-                placeholder={t('workshop.ai.placeholder')}
-                onChange={(event) =>
-                  updateDraft({ naturalLanguageIntent: event.currentTarget.value })
-                }
-              />
-            </FieldShell>
-            <div className="ras-writing-partner__actions">
-              <Button
-                tone="primary"
-                loading={isReviewing}
-                disabled={isSaving || !draft.naturalLanguageIntent.trim()}
-                leadingIcon={<Sparkles size={15} aria-hidden="true" />}
-                onClick={() => void suggest()}
-              >
-                {t(isReviewing ? 'workshop.ai.generating' : 'workshop.ai.generate')}
-              </Button>
-            </div>
-            {aiRequestFailed || (reviewResult && !reviewResult.ok) ? (
-              <InlineAlert tone="warning" action={reviewResult && !reviewResult.ok && reviewResult.failure === 'runtime-route-unbound' && <StudioModelRecovery slotId="main" />}>
-                {t('workshop.ai.failed')}
-              </InlineAlert>
-            ) : null}
-          </Surface>
+          </details>
           {reviewResult?.ok ? (
             <section className="ras-writing-suggestions" aria-label={t('workshop.ai.suggestions')}>
               <div className="ras-section-head">
@@ -341,7 +415,7 @@ export function PersonaSettingsForm({
                       {applied ? (
                         <StatusBadge tone="success">
                           <Check size={13} aria-hidden="true" />
-                          {t('workshop.ai.adopted')}
+                          {t(draft[key] === suggestions[key] ? 'workshop.ai.adopted' : 'workshop.ai.refined')}
                         </StatusBadge>
                       ) : (
                         <Button
@@ -452,7 +526,13 @@ export function PersonaSettingsForm({
                     onChange={(event) => updateDraft({ greeting: event.currentTarget.value })}
                   />
                 </FieldShell>
-                <details className="ras-workshop-world-details">
+                <OpeningWorkshop personaId={persona.id} key={base.contentHash} dialog={mode === 'dialog'}
+                  context={{
+                    name: draft.displayName, greeting: draft.greeting, introduction: draft.description,
+                    identity: draft.characterIdentity, behavior: draft.behaviorText,
+                    speaking: draft.speakingText, boundaries: draft.boundariesText,
+                  }} onAdopt={(greeting) => updateDraft({ greeting })} />
+                <details className="ras-workshop-world-details" id={id + '-world'}>
                   <summary>{t('settings.worldLabel')}</summary>
                   <SelectField
                     aria-label={t('settings.worldLabel')}
@@ -462,6 +542,7 @@ export function PersonaSettingsForm({
                     contentLayer={mode === 'dialog' ? 'dialog' : undefined}
                     onValueChange={(value) => updateDraft({ worldId: value })}
                   />
+                  <p>{t('release.worldChoice')}</p>
                   {worldsQuery.isError ? <p>{t('settings.worldUnavailable')}</p> : null}
                 </details>
               </div>
@@ -485,7 +566,7 @@ export function PersonaSettingsForm({
                   </Button>
                 }
               >
-                {t('workshop.writing.invalid')}
+                {t(base.lorebookDeclaration ? 'workshop.writing.invalid' : 'workshop.maintain.missing')}
               </InlineAlert>
             ) : null}
           </Surface>
@@ -496,7 +577,7 @@ export function PersonaSettingsForm({
           description={draft.description}
           greeting={draft.greeting}
           identity={draft.characterIdentity}
-          imageUrl={persona.avatarUrl}
+          imageUrl={portrait.url || persona.avatarUrl}
         />
       </div>
     </div>
