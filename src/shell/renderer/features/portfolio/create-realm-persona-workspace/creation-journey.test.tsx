@@ -82,7 +82,8 @@ it('takes a starter into writing without publishing it, retains multiline input 
   finish();
   expect(createButton().disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: /How they act/ }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /How they act/ })));
+  const behavior = await screen.findByRole('textbox', { name: /How they act/ });
+  await waitFor(() => expect(document.activeElement === behavior).toBe(true));
   expect(create).not.toHaveBeenCalled();
 });
 
