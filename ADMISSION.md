@@ -4,7 +4,7 @@ This document is a developer-submitted listing request. It is not an approval, r
 
 ## Developer Runbook
 
-Realm Persona Studio targets the Desktop-supervised Electron host with `@nimiplatform/sdk` (`^0.21.0`), `@nimiplatform/kit` (`^0.19.0`), `@nimiplatform/app-tools` (`^0.12.1`), and `@nimiplatform/nimi-coding` (`0.6.5`).
+Realm Persona Studio uses the Desktop-supervised web carrier. See `package.json` for current SDK, App Shell, Kit and tooling ranges.
 
 Install dependencies and start protected local development through the Desktop-supervised Electron host (`pnpm dev` runs `nimi-app dev --shell electron`; `pnpm dev:shell` runs `nimi-app dev`):
 
@@ -29,16 +29,16 @@ Current App Tools authoring and submission schemas may still retain `cargo_packa
 ## Submission Inputs
 
 - `nimi.app.yaml` declares `app_id`, requested `app_access` domains, and app metadata.
-- `.nimi/config/build-profile.yaml` defines the target builds, payload paths, and lockfile policy.
-- `.nimi/admission/submission.yaml` references `.nimi/config/build-profile.yaml` and records publish-readiness commands and review inputs.
+- The selected carriers and target builds are declared in `nimi.app.yaml`.
 - `.nimi/spec/**` is the product and app specification authority surface for this repository.
 - The scaffold boundary declaration is a candidate review input rendered by App Tools; it records a boundary for this existing App and does not claim fresh scaffold creation, a scaffold lock, or platform admission.
 - `nimi-app pack --target <target>` outputs `dist/nimi-app/*.nimiapp`, `dist/nimi-app/*.target.json`, and `dist/nimi-app/*.app-info.json` after a successful target build, while `nimi-app pack --aggregate` outputs `dist/nimi-app/*.candidate.json`.
 
 ### Requested access purposes
 
-- `realm.data` — purpose: read the owner's PersonaCharacter portfolio and WorldCore presentation, and create, replace, or delete Personas through admitted owner operations.
+- `realm.data` covers the owner's PersonaCharacter portfolio, WorldCore presentation, creation, replacement, deletion, exact readiness, private file transfer, scoped receipt inspection and individually confirmed resource access. Publication uses a full owner replacement. A local review or file transfer grants no public visibility.
 - `runtime.consume` — purpose: generate owner-reviewed text, image, and voice candidates through the SDK/Kit carrier and keep local image artifacts under protected Runtime custody.
+- `integration.provide` — purpose: share one reviewed work and its selected files on this Nimi PC with the one Stage request confirmed by the author. Home independently controls access for the registered receiver.
 
 These entries explain the declared `app_access` domains in `nimi.app.yaml`; declarations themselves do not grant operational authorization.
 
@@ -49,6 +49,10 @@ These entries explain the declared `app_access` domains in `nimi.app.yaml`; decl
 - **Registry / Platform review** governs catalog review, ordinary-user listing visibility, and approved release descriptors (while any separate Integration standing resource permissions remain governed by their own resource model).
 
 Local configuration, build results, and packaged files under `dist/nimi-app/` do not constitute active session admission, operational authorization, or an approved release descriptor. See `README.md` and `RELEASE_NOTES.md` for release and signing details.
+
+## Publication review
+
+The registered dependency set retains local review. Test both missing-capability behavior and a matching protected desktop stack before release. Use separate test accounts and original files. Check private storage, explicit public access for each file, owner reread, viewer discovery and withdrawal. Confirm that audience changes leave media independent, and that permission loss, stale revisions, missing media, lost responses and drafts in another window cannot produce a success claim. The Studio requests no partner acquisition or management domain.
 
 ## Pre-submission Self-Check
 

@@ -9,7 +9,7 @@ units:
   - id: definition.realm-persona-studio.persona.replace-dto
     kind: definition
     title: Persona replace DTO
-    meaning: The Studio replace input contains personaCharacterId, the latest lower-case sixty-four-hex baseContentHash, worldId, writable visibility, origin, one independent required complete top-level CharacterLorebookDeclarationV1, and a complete profile produced from the latest detail through client.realm.personaCharacter.toProfileInput; the declaration is never embedded in or inferred from the profile.
+    meaning: The Studio replace input contains personaCharacterId, the latest lower-case sixty-four-hex baseContentHash, the same read’s mandatory nonnegative integer baseContentRevision, worldId, writable visibility, origin, one independent required complete top-level CharacterLorebookDeclarationV1, and a complete profile produced from the latest detail through client.realm.personaCharacter.toProfileInput; the declaration is never embedded in or inferred from the profile.
   - id: definition.realm-persona-studio.persona.delete-result
     kind: definition
     title: Persona owner delete result
@@ -114,9 +114,9 @@ units:
     kind: rule
     title: Persona replacement surface
     modality: must
-    statement: Persona replacement calls client.realm.personaCharacter.replace with the latest baseContentHash and a complete profile produced by client.realm.personaCharacter.toProfileInput from the latest detail.
+    statement: Persona replacement calls client.realm.personaCharacter.replace with the latest baseContentHash, the same-read baseContentRevision and a complete profile produced by client.realm.personaCharacter.toProfileInput from the latest detail.
     condition: Whenever Studio submits persona replacement.
-    failure: Reject persona replacement when the latest baseContentHash is absent or stale.
+    failure: Reject persona replacement when either baseContentHash or baseContentRevision is absent or stale, even after a same-content save.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.persona.replace-dto

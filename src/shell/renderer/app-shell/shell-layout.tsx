@@ -107,7 +107,9 @@ export function ShellLayout({ children }: { children: ReactNode }) {
           }}
           data-testid="shell-main-drag-region"
         >
-          {pendingEdits && <div className="px-6 pt-4 xl:px-8">
+          {/* Creation already has a live save indicator. Inserting a banner on
+              each debounced write would move the field under the cursor. */}
+          {pendingEdits && location.pathname !== '/portfolio/create' && <div className="px-6 pt-4 xl:px-8">
             <InlineAlert tone="warning">{t('shell.navigation.saveBeforeExit')}</InlineAlert>
           </div>}
           {sidebarPreferenceUnavailable ? (

@@ -16,7 +16,7 @@ units:
     kind: rule
     title: Admitted workspaces
     modality: must
-    statement: Portfolio list, detail, create, settings, visibility, identity assets, post drafting, Runtime-assisted review, and local schedule workspaces remain source-backed or candidate-only.
+    statement: Portfolio list, detail, create, settings, visibility, identity assets, publication review, post drafting, Runtime-assisted review, and local schedule workspaces remain source-backed or candidate-only.
     condition: Whenever a listed workspace presents or changes data.
     failure: Disable the affected source-backed action or retain the data as a local candidate when its boundary cannot be established.
     relations:
@@ -120,5 +120,17 @@ units:
     condition: Always.
     failure: Reject the write-authority claim and perform no persona write.
     relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.core.realm-persona
+  - id: rule.realm-persona-studio.scope.role-handoff
+    kind: rule
+    title: Offer one reviewed creative edition to Stage
+    modality: must
+    statement: Studio can offer one saved work through integration.provide. A permitted Stage request must be confirmed by the author before receiving any content. Bind the confirmation to one Runtime-provided consumer reference for this offer. The display label alone never grants access. Only the reviewed writing, selected portrait, optional cover and named audition details can be read. Media copies require the same registered consumer and edition and use managed file delivery. End availability on stop, source change, scope loss or departure. Existing copies remain with Stage.
+    condition: While the author requests creative collaboration with Stage on the same Nimi PC.
+    failure: Refuse a different consumer, unapproved call, stale edition, changed media or lost scope. Never send drafts, candidate history, author notes, raw model routes or private paths. A copy grants no authority over a PersonaCharacter or LocalAgent.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.core.local-candidate
       - type: applies_to
         target: definition.realm-persona-studio.core.realm-persona

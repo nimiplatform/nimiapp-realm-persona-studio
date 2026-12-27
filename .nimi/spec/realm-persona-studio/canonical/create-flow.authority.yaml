@@ -183,3 +183,13 @@ units:
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.create-flow.ai-description-candidate
+  - id: rule.realm-persona-studio.create-flow.r016
+    kind: rule
+    title: Review before creation
+    modality: must
+    statement: The final review reflects the same field and source checks as submission and directs the owner to each unresolved field. A local idea can be copied to an empty public introduction only on explicit owner action.
+    condition: When reviewing a new persona.
+    failure: Do not indicate readiness with unresolved checks, overwrite an introduction, or claim global handle acceptance from the owner portfolio.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.create-flow.core-concept

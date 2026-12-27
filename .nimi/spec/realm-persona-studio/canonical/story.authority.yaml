@@ -36,7 +36,7 @@ units:
     kind: rule
     title: "Story: update settings"
     modality: must
-    statement: Owner-reviewed native profile settings and complete CharacterLorebookDeclarationV1 merge into one toProfileInput-based complete replacement and save through client.realm.personaCharacter.replace with the latest baseContentHash.
+    statement: Owner-reviewed native profile settings and complete CharacterLorebookDeclarationV1 merge into one toProfileInput-based complete replacement and save through client.realm.personaCharacter.replace with both baseContentHash and baseContentRevision from the same owner detail.
     condition: Whenever the owner updates persona settings.
     failure: Preserve the reviewed settings as a candidate and present no source-state success when merge or replacement fails.
     relations:
@@ -60,7 +60,7 @@ units:
     kind: rule
     title: "Story: generate identity assets"
     modality: must
-    statement: Visual and voice outputs are local candidates; only a reviewed display-safe HTTPS external reference may enter PersonaCharacter through an admitted complete replace, while media and voice publication remain unadmitted.
+    statement: Generated files remain local candidates until explicit review. A supported author flow can store approved media, verify each resource and include its stable identifier in a full owner replacement. Public delivery requires separate explicit authorization for each file.
     condition: Whenever the owner generates visual or voice output.
     failure: Keep the output local and expose no public profile state until a reviewed Realm core write succeeds.
     relations:
@@ -88,16 +88,16 @@ units:
         target: definition.realm-persona-studio.post.local-schedule
   - id: rule.realm-persona-studio.story.r009
     kind: rule
-    title: "Story: prepare localAgent context"
+    title: Review work for private Stage casting
     modality: must
-    statement: localAgent chat readiness remains unavailable until a future exact materialization operation is admitted and never exposes private LocalAgent memory.
-    condition: Whenever the owner prepares localAgent chat context.
-    failure: Reject readiness generation when by-value materialization is unavailable or private LocalAgent memory would be exposed.
+    statement: The author can check saved writing and selected files before offering one edition for creative rehearsal on the same Nimi PC. Only a confirmed Stage request receives the edition.
+    condition: When the author opens the Stage casting review.
+    failure: Keep drafts private and leave local files unchanged if review, confirmation, permission, file identity or edition checks fail.
     relations:
       - type: applies_to
-        target: definition.realm-persona-studio.core.local-agent
+        target: definition.realm-persona-studio.core.local-candidate
       - type: applies_to
-        target: definition.realm-persona-studio.core.source-materialization-packet
+        target: definition.realm-persona-studio.core.realm-persona
   - id: rule.realm-persona-studio.story.r010
     kind: rule
     title: "Story: keep adjacent products out"

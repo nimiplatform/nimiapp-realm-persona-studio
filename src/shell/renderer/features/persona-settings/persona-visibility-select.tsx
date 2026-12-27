@@ -1,15 +1,12 @@
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
-import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { EyeOff, Globe, Lock, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { nimiToast, SelectField, type SelectFieldOption } from '@nimiplatform/kit/ui';
-import { useRefreshPersonaReads } from '@renderer/features/persona-detail/use-persona-detail-query.js';
+import { SelectField, type SelectFieldOption } from '@nimiplatform/kit/ui';
 import type { OwnerPortfolioPersonaDetail } from '@renderer/features/portfolio/portfolio-data.js';
-import { failureKindCopyKey } from '@renderer/features/portfolio/failure-copy.js';
 import {
   getPersonaVisibilitySettings,
   PERSONA_VISIBILITY_VALUES,
-  updateReviewedPersonaVisibility,
 } from '@renderer/features/portfolio/portfolio-client.js';
 import { useStudioI18n } from '@renderer/i18n/use-studio-i18n.js';
 import type { StudioCopyKey } from '@renderer/i18n/studio-copy.js';
@@ -47,14 +44,8 @@ function visibilityOptionLabel(icon: typeof Globe, text: string) {
   );
 }
 
-/**
- * Inline visibility select in the persona hero header. Picking an option runs
- * the reviewed Realm replace write immediately (same client path the old
- * dialog section used), then refreshes the persona reads so the portfolio
- * list and other persona surfaces follow. The control is disabled while the write context is
- * unreadable, while saving, or for platform-managed system visibility; a
- * source gap renders the compact alert chip instead of a fake value.
- */
+// Selecting a wider audience opens the publication review. A select event
+// must never be a public write, even when the current client can replace.
 export function VisibilityInlineSelect({
   persona,
 }: {
@@ -62,12 +53,11 @@ export function VisibilityInlineSelect({
 }) {
   const scope = useStudioScope();
   const { t } = useStudioI18n();
-  const refreshPersonaReads = useRefreshPersonaReads(persona.id, 'owner');
   const visibilityQuery = useQuery({
     queryKey: ['realm-persona-studio', 'owner-persona-visibility', persona.id],
     queryFn: () => getPersonaVisibilitySettings(scope, persona.id),
   });
-  const [isSaving, setIsSaving] = useState(false);
+  const navigate = useNavigate();
 
   if (persona.visibility.status !== 'available') {
     return <FieldSourceAlert />;
@@ -79,24 +69,9 @@ export function VisibilityInlineSelect({
     return <FieldSourceAlert />;
   }
 
-  async function changeVisibility(next: string) {
-    const current = visibilityQuery.data;
-    if (!current || next === current.visibility) {
-      return;
-    }
-    setIsSaving(true);
-    try {
-      const result = await updateReviewedPersonaVisibility(scope, persona.id, { visibility: next }, current);
-      if (result.ok) {
-        nimiToast.success(t('visibility.saved'));
-        await visibilityQuery.refetch();
-        await refreshPersonaReads();
-      } else {
-        nimiToast.danger(t('persona.failure.sanitized', { reason: t(failureKindCopyKey(result.failure)) }));
-      }
-    } finally {
-      setIsSaving(false);
-    }
+  function changeVisibility(next: string) {
+    if (next === currentValue || !(PERSONA_VISIBILITY_VALUES as readonly string[]).includes(next)) return;
+    navigate('/portfolio/' + persona.id + '/publication', { state: { audience: next } });
   }
 
   const options: SelectFieldOption[] = PERSONA_VISIBILITY_VALUES.map((value) => ({
@@ -119,7 +94,7 @@ export function VisibilityInlineSelect({
       aria-label={t('settingField.visibility')}
       value={currentValue}
       options={options}
-      disabled={isSaving || currentValue === 'system' || !visibilityQuery.data}
+      disabled={currentValue === 'system' || !visibilityQuery.data}
       onValueChange={(next) => void changeVisibility(next)}
       selectClassName="ras-visibility-select-field"
     />

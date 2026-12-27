@@ -1,4 +1,5 @@
-import { type ReactNode, createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AudioLines, BadgeCheck, Pause, Pencil, Play, Settings } from 'lucide-react';
 import {
@@ -33,51 +34,13 @@ import {
 } from './use-persona-detail-query.js';
 import { usePersonaVisualPreview } from './persona-visual-preview-context.js';
 
-/**
- * Opens the persona settings editor dialog owned by `PersonaWorkspaceFrame`.
- * Available to anything rendered inside the frame (hero header edit action,
- * overview edit-profile action).
- */
-const PersonaSettingsEditorContext = createContext<(() => void) | null>(null);
+import {
+  PersonaSettingsEditorContext, PersonaVisualIdentityEditorContext, PersonaVoiceEditorContext,
+  useOpenPersonaSettingsEditor, useOpenPersonaVisualIdentityEditor, useOpenPersonaVoiceEditor,
+} from './persona-editor-context.js';
+export { useOpenPersonaSettingsEditor, useOpenPersonaVisualIdentityEditor, useOpenPersonaVoiceEditor } from './persona-editor-context.js';
 
-export function useOpenPersonaSettingsEditor(): () => void {
-  const openSettingsEditor = useContext(PersonaSettingsEditorContext);
-  if (!openSettingsEditor) {
-    throw new Error('useOpenPersonaSettingsEditor must be used within PersonaWorkspaceFrame.');
-  }
-  return openSettingsEditor;
-}
-
-/**
- * Opens the visual identity change dialog owned by `PersonaWorkspaceFrame`.
- * Used by the hero avatar edit affordance.
- */
-const PersonaVisualIdentityEditorContext = createContext<(() => void) | null>(null);
-
-export function useOpenPersonaVisualIdentityEditor(): () => void {
-  const openVisualIdentityEditor = useContext(PersonaVisualIdentityEditorContext);
-  if (!openVisualIdentityEditor) {
-    throw new Error('useOpenPersonaVisualIdentityEditor must be used within PersonaWorkspaceFrame.');
-  }
-  return openVisualIdentityEditor;
-}
-
-/**
- * Opens the voice editor dialog owned by `PersonaWorkspaceFrame`.
- * Used by the hero avatar voice affordance when no playable voice preview
- * exists.
- */
-const PersonaVoiceEditorContext = createContext<(() => void) | null>(null);
-
-export function useOpenPersonaVoiceEditor(): () => void {
-  const openVoiceEditor = useContext(PersonaVoiceEditorContext);
-  if (!openVoiceEditor) {
-    throw new Error('useOpenPersonaVoiceEditor must be used within PersonaWorkspaceFrame.');
-  }
-  return openVoiceEditor;
-}
-
-export type PersonaShellTabKey = 'overview' | 'settings' | 'identity' | 'posts';
+export type PersonaShellTabKey = 'overview' | 'settings' | 'identity' | 'posts' | 'publication';
 export type PersonaShellMode = PersonaDetailReadScope;
 
 type PersonaTabDef = {
@@ -105,6 +68,12 @@ const TABS: PersonaTabDef[] = [
     labelKey: 'persona.tabs.identity',
     modes: ['owner'],
     basePath: (personaId) => `/portfolio/${personaId}/identity`,
+  },
+  {
+    key: 'publication',
+    labelKey: 'persona.tabs.publication',
+    modes: ['owner'],
+    basePath: (personaId) => '/portfolio/' + personaId + '/publication',
   },
   {
     key: 'posts',
@@ -154,19 +123,23 @@ export function PersonaHeader({
   const openVoiceEditor = useOpenPersonaVoiceEditor();
   const developmentVisualData = usePersonaVisualPreview()?.visualData[persona.id];
   const voiceSummary = resolvePersonaVoiceSummary(persona, developmentVisualData);
-  const voicePreviewUrl = voiceSummary.kind === 'development-selected' ? voiceSummary.previewUrl : null;
+  const portrait = useStudioMedia(persona.id, 'portrait', 'display');
+  const cover = useStudioMedia(persona.id, 'cover', 'display');
+  const voice = useStudioMedia(persona.id, 'voice', 'display');
+  const voicePreviewUrl = voice.url || (voiceSummary.kind === 'development-selected' ? voiceSummary.previewUrl : null);
   const voiceAudioRef = useRef<HTMLAudioElement | null>(null);
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
   const name = settingFieldDisplayValue(persona.displayName, t('shared.displayNameNotSet'), t);
   const handle = persona.handle.value ? `@${persona.handle.value}` : settingFieldDisplayValue(persona.handle, t('shared.handleNotSet'), t);
   const world = settingFieldDisplayValue(persona.world, t('shared.worldNotSet'), t);
-  const coverState = persona.profileCoverUrl.status === 'available' && persona.profileCoverUrl.value
+  const coverState = cover.url || (persona.profileCoverUrl.status === 'available' && persona.profileCoverUrl.value)
     ? 'image'
     : persona.profileCoverUrl.status === 'available-empty'
       ? 'default'
       : 'unavailable';
-  const voiceAriaLabel = voiceSummary.kind === 'not-configured'
+  const voiceAriaLabel = voice.url && (voice.boundOriginal || voice.selection?.voiceChoice)
+    ? t('look.listenTo', { name }) : voiceSummary.kind === 'not-configured'
     ? t('assets.overview.createVoice')
     : voiceSummary.kind === 'development-selected' && voicePreviewUrl
       ? t('assets.overview.voice.playbackAriaLabel', { fileName: voiceSummary.fileName })
@@ -218,7 +191,7 @@ export function PersonaHeader({
     openVoiceEditor();
   }
 
-  const voiceButtonIcon = voiceSummary.kind === 'not-configured' ? (
+  const voiceButtonIcon = !voicePreviewUrl ? (
     <AudioLines size={11} strokeWidth={2} aria-hidden="true" />
   ) : isVoicePlaying ? (
     <Pause size={11} strokeWidth={2} aria-hidden="true" />
@@ -228,7 +201,7 @@ export function PersonaHeader({
 
   if (compact) {
     return <header className="ras-persona-compact-header">
-      <Avatar src={persona.avatarUrl ?? null} alt={name} size="md" shape="circle" tone="accent" fallback={name.charAt(0).toUpperCase()} />
+      <Avatar src={portrait.url || persona.avatarUrl} alt={name} size="md" shape="circle" tone="accent" fallback={name.charAt(0).toUpperCase()} />
       <div><h1>{name}</h1><p>{handle} · {world}</p></div>
       <VisibilityInlineSelect persona={persona} />
     </header>;
@@ -236,10 +209,11 @@ export function PersonaHeader({
 
   return (
     <section className="ras-persona-hero">
-      <div className="ras-persona-hero__cover">
+      <div className="ras-persona-hero__cover" data-studio={Boolean(cover.url)}>
+        {(cover.url || portrait.url) && <span className="ras-studio-mark">{t(cover.boundOriginal && !portrait.selection || portrait.boundOriginal && !cover.selection ? 'release.linkedLocal' : 'look.studio')}</span>}
         {coverState === 'image' ? (
           <>
-            <img src={persona.profileCoverUrl.value} alt={t('persona.workspace.coverAlt', { name })} />
+            <img src={cover.url || persona.profileCoverUrl.value} alt={t('persona.workspace.coverAlt', { name })} />
             <div className="ras-persona-hero__cover-veil" aria-hidden="true" />
           </>
         ) : coverState === 'default' ? (
@@ -256,7 +230,7 @@ export function PersonaHeader({
         <div className="ras-persona-hero__topline">
           <div className="ras-persona-hero__avatar-wrap">
             <Avatar
-              src={persona.avatarUrl ?? null}
+              src={portrait.url || persona.avatarUrl}
               alt={persona.displayName.value || t('persona.header.personaCharacterAlt')}
               size="lg"
               shape="circle"
@@ -273,7 +247,7 @@ export function PersonaHeader({
             >
               <Pencil size={11} strokeWidth={2} aria-hidden="true" />
             </button>
-            {voiceSummary.kind === 'not-configured' || !voicePreviewUrl ? (
+            {!voicePreviewUrl ? (
               <button
                 type="button"
                 className="ras-persona-hero__avatar-voice"
@@ -290,7 +264,7 @@ export function PersonaHeader({
                     type="button"
                     className="ras-persona-hero__avatar-voice"
                     data-testid="persona-avatar-voice"
-                    aria-label={voiceAriaLabel}
+                    aria-label={voice.url ? t('look.voiceMenu') : voiceAriaLabel}
                     aria-haspopup="menu"
                     aria-expanded={voiceMenuOpen}
                   >
@@ -330,6 +304,10 @@ export function PersonaHeader({
             )}
           </div>
           <div className="ras-persona-hero__actions">
+            {voice.url && (voice.boundOriginal || voice.selection?.voiceChoice) && (
+              <Button tone="secondary" size="sm" leadingIcon={isVoicePlaying ? <Pause size={14} /> : <Play size={14} />}
+                onClick={toggleVoicePlayback}>{isVoicePlaying ? t('assets.overview.voice.pause') : voiceAriaLabel}</Button>
+            )}
             <VisibilityInlineSelect persona={persona} />
             <Button
               tone="primary"
@@ -394,6 +372,7 @@ function deriveCurrentTab(pathname: string, personaId: string): PersonaShellTabK
   const base = `/portfolio/${personaId}`;
   if (pathname.startsWith(`${base}/settings`)) return 'settings';
   if (pathname.startsWith(`${base}/identity`)) return 'identity';
+  if (pathname.startsWith(base + '/publication')) return 'publication';
   if (pathname.startsWith(`${base}/posts`)) return 'posts';
   return 'overview';
 }
@@ -422,7 +401,7 @@ export function PersonaWorkspaceFrame({
         <PersonaVoiceEditorContext.Provider value={openVoiceEditor}>
           <div className="ras-persona-workspace" data-view={current}>
             <section className="ras-persona-surface">
-              <PersonaHeader persona={persona} compact={current === 'settings'} />
+              <PersonaHeader persona={persona} compact={current === 'settings' || current === 'publication'} />
               <PersonaTabBar personaId={persona.id} current={current} mode={mode} />
               <div className="ras-persona-surface__content">{children}</div>
             </section>

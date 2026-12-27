@@ -5,7 +5,7 @@ units:
   - id: definition.realm-persona-studio.setting.core-field-map
     kind: definition
     title: Persona core field map
-    meaning: The admitted owner-reviewed PersonaCharacter field map contains presentation.displayName, identity.name, identity.handle, identity.summary, presentation.profileLine, interactionProfile.greeting, narrative, the required CharacterLorebookDeclarationV1 identity, behavior, speaking, immutable-boundary, and optional relationship-posture fields, top-level visibility, stable resource references, and display-safe HTTPS assets.externalRefs; Studio-specific ownerSettings or socialVisibility extensions are not canonical fields.
+    meaning: The admitted owner-reviewed PersonaCharacter field map contains presentation.displayName, identity.name, identity.handle, identity.summary, presentation.profileLine, interactionProfile.greeting, interactionProfile.tone, interactionProfile.cadence, identity.bodyDescription, narrative, the required CharacterLorebookDeclarationV1 identity, behavior, speaking, immutable-boundary, and optional relationship-posture fields, top-level visibility, stable resource references, and display-safe HTTPS assets.externalRefs; Studio-specific ownerSettings or socialVisibility extensions are not canonical fields.
   - id: definition.realm-persona-studio.setting.lorebook-declaration-field-map
     kind: definition
     title: Persona Character lorebook declaration field map
@@ -108,7 +108,7 @@ units:
     kind: rule
     title: Required replacement fields
     modality: must
-    statement: The setting write includes personaCharacterId, latest baseContentHash, worldId, writable visibility, origin, complete profile input, and complete CharacterLorebookDeclarationV1 with explicit optional relationship-posture rows.
+    statement: The setting write includes personaCharacterId, both baseContentHash and baseContentRevision from one reviewed owner detail, worldId, writable visibility, origin, complete profile input, and complete CharacterLorebookDeclarationV1 with explicit optional relationship-posture rows.
     condition: Whenever Studio submits a setting write.
     failure: Reject the write before submission when any listed field is missing.
     relations:
@@ -150,8 +150,8 @@ units:
     kind: rule
     title: Setting validation failure
     modality: must
-    statement: Invalid canonical visibility, malformed profile input, unsafe external references, and stale baseContentHash fail closed with the sanitized App reasonCode.
-    condition: Whenever a setting payload contains an invalid visibility value, malformed structured field, or stale hash.
+    statement: Invalid canonical visibility, malformed profile input, unsafe external references, and a missing or stale baseContentHash or baseContentRevision fail closed with the sanitized App reasonCode.
+    condition: Whenever a setting payload contains an invalid visibility value, malformed structured field, or a stale hash or revision.
     failure: Reject the payload before any Realm write.
     relations:
       - type: applies_to
@@ -176,3 +176,15 @@ units:
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.setting.lorebook-declaration-field-map
+  - id: rule.realm-persona-studio.setting.publication-review
+    kind: rule
+    title: Review and confirm a complete owner edition
+    modality: must
+    statement: Select an audience as a draft. Present saved writing, display choices, reusable voice notes, world visibility and exact file roles. Require an explicit decision before replacing the complete current profile. Keep unrelated fields, declarations, origin, existing references and world unchanged. Author descriptions can enter identity.bodyDescription and interactionProfile tone and cadence. Compare both contentHash and contentRevision, reread the committed edition and verify current readiness before claiming a result. Label profile validity, coverage, public media, directory eligibility and current account prerequisites separately. A public or unlisted role never grants original audio or synthesis rights. Restricting the profile does not change independent files. An explicit privacy-only action can restrict the current public or unlisted edition without submitting a pending local review. Compare the full source before saving, require both the hash and revision of that exact owner detail and reread the exact private profile before reporting that restriction. Do not report unverified media, access or directory claims.
+    condition: When preparing, publishing, maintaining or restricting an owned PersonaCharacter through a supported desktop.
+    failure: Preserve the local review on a conflict or unconfirmed write. Do not silently replay a write, downgrade a rejected precondition, change the world, grant access to files, claim platform moderation or guarantee a listing or connection.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.persona.replace-dto
+      - type: applies_to
+        target: definition.realm-persona-studio.setting.core-field-map

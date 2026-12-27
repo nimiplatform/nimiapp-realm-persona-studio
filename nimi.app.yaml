@@ -19,8 +19,11 @@ locales:
     summary: 创建和管理自己的 Realm Persona，维护角色资料与创作草稿。
 surface_tone: auto
 app_access:
+  # Review the owner profile and readiness. Confirm each private upload, access change and profile replacement separately.
   - realm.data
   - runtime.consume
+  # purpose: Offer one reviewed role and selected files to a confirmed Stage request on this Nimi PC.
+  - integration.provide
 ai_slots:
   - slot_id: main
     capability_contract: text.generate

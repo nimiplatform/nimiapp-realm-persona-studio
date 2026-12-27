@@ -30,9 +30,9 @@ units:
     kind: rule
     title: Owner PersonaCharacter writes
     modality: must
-    statement: Persona create, replace, and delete writes use the exact admitted SDK App PersonaCharacter methods only; replacement starts from toProfileInput on the latest owner detail and carries the latest baseContentHash, while ordinary delete is exposed only from a latest owner detail whose visibility is private and succeeds only after the exact acknowledgement matches the requested personaCharacterId.
+    statement: Persona create, replace, and delete writes use the exact admitted SDK App PersonaCharacter methods only; replacement starts from toProfileInput on the latest owner detail and carries both baseContentHash and baseContentRevision from that detail, while creation carries neither and ordinary delete is exposed only from a latest owner detail whose visibility is private and succeeds only after the exact acknowledgement matches the requested personaCharacterId.
     condition: Whenever Studio creates, updates, or deletes a persona.
-    failure: Reject the write and acceptance when the exact App input, latest owner detail, latest baseContentHash, private delete eligibility, or matching delete acknowledgement is missing, and preserve not-found, access-denied, and content-conflict without fallback.
+    failure: Reject the write and acceptance when the exact App input, latest owner detail, required hash or revision, private delete eligibility, or matching delete acknowledgement is missing, and preserve not-found, access-denied, and content-conflict without fallback.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.persona.create-dto
@@ -42,11 +42,11 @@ units:
         target: definition.realm-persona-studio.persona.replace-dto
   - id: rule.realm-persona-studio.acceptance.r004
     kind: rule
-    title: Realm-to-runtime materialization unavailable
+    title: Author edits stay separate from existing LocalAgents
     modality: must
-    statement: Studio has no admitted Realm-to-runtime materialization operation and every SourceMaterializationPacket attempt remains capability-unavailable until a future exact App operation is admitted.
-    condition: Whenever Studio materializes Realm source state for Runtime.
-    failure: Reject the materialization attempt before transport and preserve only local candidate context.
+    statement: Saving a PersonaCharacter or offering a reviewed edition to Stage performs no LocalAgent lookup, materialization, source refresh, configuration change, Conversation or memory operation.
+    condition: Whenever an author saves, reviews or shares a creative work.
+    failure: Reject any side effect on a LocalAgent or any claim that a profile save or Stage receipt changed an existing LocalAgent.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.source-materialization-packet

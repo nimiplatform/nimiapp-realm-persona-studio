@@ -14,7 +14,7 @@ units:
     kind: rule
     title: Media workspace candidates
     modality: must
-    statement: Image, avatar, profile cover, and voice workspaces produce local candidates; only a reviewed display-safe HTTPS external reference becomes PersonaCharacter profile state after a complete owner replace succeeds.
+    statement: Studio selections and Stage copies are private creative files. Only approved display-safe HTTPS external references and verified stable resource IDs enter profile state through a complete owner replace. A private resource receipt by itself grants neither profile binding nor publication.
     condition: Whenever a listed media workspace produces output.
     failure: Keep the output local and make no Realm source-state claim until an admitted complete PersonaCharacter replacement succeeds.
     relations:
@@ -44,7 +44,7 @@ units:
     kind: rule
     title: Avatar replacement path
     modality: must
-    statement: A reviewed avatar HTTPS URL enters PersonaCharacter profile.assets.externalRefs only through client.realm.personaCharacter.replace using toProfileInput and the latest baseContentHash; avatarResourceRef remains a non-URL stable resource reference.
+    statement: A reviewed avatar HTTPS URL enters PersonaCharacter profile.assets.externalRefs only through client.realm.personaCharacter.replace using toProfileInput and the latest same-read baseContentHash and baseContentRevision; avatarResourceRef remains a non-URL stable resource reference.
     condition: Whenever Studio writes a reviewed avatar URL as source state.
     failure: Reject the avatar write when it is not display-safe HTTPS or does not use the complete owner PersonaCharacter replace path.
     relations:
@@ -52,11 +52,11 @@ units:
         target: definition.realm-persona-studio.core.realm-core-surfaces
   - id: rule.realm-persona-studio.asset.r005
     kind: rule
-    title: No resource binding publication
+    title: No implicit publication
     modality: must_not
-    statement: Resource or Binding publication occurs without a future Runtime-mediated owner-scoped Realm ingress; reviewed image, video, audio, avatar, or voice material is treated as published rather than as a local candidate.
-    condition: Until a Runtime-mediated owner-scoped Realm ingress is admitted for this app.
-    failure: Keep the reviewed material as a local candidate and return capability-unavailable without publishing it.
+    statement: A change of visibility, creative generation, file selection, Stage transfer or local review implicitly uploads, publishes or revokes any media.
+    condition: Whenever a work changes.
+    failure: Leave existing access unchanged and require a purpose-specific decision.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.asset.asset-candidate
@@ -104,9 +104,9 @@ units:
     kind: rule
     title: No renderer media publication
     modality: must_not
-    statement: Studio renderer code requests or receives direct-upload sessions, signed upload URLs, or storage credentials, or finalizes Resource publication.
+    statement: Studio renderer code requests or receives direct-upload sessions, signed upload URLs, or storage credentials, or contacts Realm or an upload destination directly.
     condition: Always.
-    failure: Until a Runtime-owned media ingress is admitted, visibly disable every media publication action and return capability-unavailable before any Realm or network call.
+    failure: Without an admitted operation, keep the local file and show the unavailable action. Use only the current account’s protected SDK for preparation, submission, delivery checks and explicit policy changes.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.standard-shell
@@ -164,9 +164,41 @@ units:
     kind: rule
     title: Protected imported artifact index
     modality: must
-    statement: Studio imports files of at most eight mebibytes using exact client.ai.artifacts.upload only for MIME types jointly admitted by its installed SDK, shell, and Runtime contracts, stores only the returned artifact identity and local source metadata through client.storage, and restores previews through client.ai.artifacts.read. This version admits PNG, JPEG, WebP, and GIF images; audio file import stays unavailable until the published dependency contract admits it. Removing an imported item removes its Studio index entry and never claims deletion of Runtime-managed artifact bytes.
+    statement: The Studio asset library imports PNG, JPEG, WebP and GIF files of at most eight mebibytes through the protected client.ai.artifacts.uploadStream and read operations. The publication workspace also accepts an explicitly chosen WAV sample under that limit through the same verified carrier. Preserve only the returned artifact identity and source metadata in the local index. Verify original bytes before committing a selection. A file imported for playback conveys no reusable voice, approval or synthesis authority. Removing an imported item removes its Studio index entry and never claims deletion of Runtime-managed artifact bytes.
     condition: Whenever an owner imports, reopens, or removes a local asset candidate.
     failure: Reject unsupported or oversized files before transfer, preserve unrelated index entries on failure, expose unavailable previews explicitly, and report import success only after both the protected artifact upload and index write succeed.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.asset.asset-library
+  - id: rule.realm-persona-studio.asset.r016
+    kind: rule
+    title: Reviewed Studio portrait and cover
+    modality: must
+    statement: Each explicitly selected Studio portrait or cover preserves the owning persona, source content hash, reviewed history entry, artifact identity and selection time in private App storage. It is labelled as Studio artwork and does not replace Realm profile state.
+    condition: When an owner chooses or reopens a local look.
+    failure: Reject foreign, missing or unreadable sources, retain prior choices on failure and never report a Realm image change.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.asset.asset-candidate
+  - id: rule.realm-persona-studio.asset.release-review
+    kind: rule
+    title: App-private publication review and drift
+    modality: must
+    statement: A local publication draft belongs to one Persona within its current account and storage partition. Local original files for one reviewed work can be imported through a role-specific preview and explicit acceptance. Preserve existing Studio choices and all Realm fields. Never copy a registration, an upload intent or a previous access decision from another session. It retains a reviewed source revision, fingerprints of the relevant fields and files, proposed descriptions, audience and file selection. Explicit approval is never persisted. Studio compares later changes and requires a new owner review before reusing a draft. A conflicting local save or an edition without its original version basis requires a fresh owner read, explicit reconciliation and a subsequent save. Never silently attach current preconditions to an unbased request. A linked local original may illustrate the owner view only after verifying its current binding, bytes, role and receipt. Display never implies live edge delivery, an editor preference, Stage selection or consent to reuse audio. Previewing earlier media requires verified bytes for the exact role, owning Persona and file receipt. Unavailable originals must remain visibly unavailable.
+    condition: When saving or returning to a publication review.
+    failure: Never overwrite a newer local draft on a stale confirmation, forward the draft as a Realm payload or represent it as a server receipt.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.core.local-candidate
+  - id: rule.realm-persona-studio.asset.private-transfer
+    kind: rule
+    title: Individually authorized formal media
+    modality: must
+    statement: Avatar, profile cover, portrait, reference images and representative audio use independently verified file identities. Explicit upload starts with account-controlled SIGNED access. Persist the request identity before dispatch and recover using the same intent and matching file facts. Only retry a possibly transmitted file with a new user decision. Do not re-upload a confirmed PUT or pending processing. Foreground progress checks are bounded and read only the exact pending receipts. Do not replay writes, alter drafts or consume results after departure or scope loss. Both public and restricted access require a separate confirmation of the exact READY resource, delivery and positive Realm publication generation. Capture the generation on the receipt the owner saw. A new read can invalidate an earlier decision and cannot substitute a later generation. Pending delivery is ineligible. Treat an account change separately from a resource version conflict. Never replay either decision. A prior upload recorded on this PC may be checked for the selected work and restricted individually after fresh receipt and ownership verification. That history is incomplete and must never grant wider access or publish a prior upload. Bind only a ready resource and never place temporary URLs, credentials, device identifiers, private author drafts or speech model configuration into the profile.
+    condition: A protected desktop SDK and Home admit the specific media operation under realm.data.
+    failure: Stop on stale identity, permission loss, changed files or an unconfirmed response. Keep local candidates, distinguish a public resource from public source visibility and require separate confirmation for any later restriction.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.asset.asset-candidate
+      - type: applies_to
+        target: definition.realm-persona-studio.core.realm-core-surfaces

@@ -13,11 +13,11 @@ units:
   - id: definition.realm-persona-studio.core.source-materialization-packet
     kind: definition
     title: Source materialization packet
-    meaning: PersonaCharacter source materialization is an unadmitted future capability for Studio and remains unavailable; local candidate context is not a SourceMaterializationPacket.
+    meaning: Runtime alone owns source materialization. Studio edits the authored PersonaCharacter and never acquires, inspects or refreshes a LocalAgent. A casting edition is a creative input and cannot replace the original source snapshot.
   - id: definition.realm-persona-studio.core.realm-core-surfaces
     kind: definition
     title: Realm core surfaces
-    meaning: The admitted current Studio Realm data plane is client.realm.personaCharacter.listOwned, getOwned, create, replace, and delete plus client.realm.worldCore.list and exact get through the admitted App SDK under realm.data; ordinary delete is shown only for an owner-created private PersonaCharacter and preserves Realm not-found, access-denied, and content-conflict failures, while native WorldCore creation remains separately governed by its platform admission and is not added to the Web or Android carrier; post, media publication, materialization, friendCount, unpublish, retirement, and public lifecycle mutation remain unadmitted.
+    meaning: The admitted current Studio Realm data plane is client.realm.personaCharacter.listOwned, getOwned, create, replace, and delete plus client.realm.worldCore.list and exact get through the admitted App SDK under realm.data; ordinary delete is shown only for an owner-created private PersonaCharacter and preserves Realm not-found, access-denied, and content-conflict failures, while native WorldCore creation remains separately governed by its platform admission and is not added to the Web or Android carrier; native desktop publication review can additionally use realm.personaCharacter.getReadiness and realm.personaMedia.storeMedia, inspectMedia and setAccess on supported clients. Visibility remains a reviewed PersonaCharacter replace. There is no independent publication record, post write, retirement, materialization or friend-count operation.
   - id: definition.realm-persona-studio.core.local-candidate
     kind: definition
     title: Local candidate
@@ -102,7 +102,7 @@ units:
     kind: rule
     title: Required write inputs
     modality: must
-    statement: Writes fail closed when worldId, writable visibility, origin, required profile fields, canonical response identity, or the latest baseContentHash for replacement is missing.
+    statement: Writes fail closed when worldId, writable visibility, origin, required profile fields, canonical response identity, or either the latest baseContentHash or its same-read baseContentRevision for replacement is missing.
     condition: Whenever a listed required write input or response identity is missing.
     failure: Reject the write or its success result without presenting updated source-backed state.
     relations:

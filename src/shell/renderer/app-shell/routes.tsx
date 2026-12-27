@@ -22,6 +22,9 @@ const PersonaSettingsPage = lazy(() =>
 const PersonaIdentityPage = lazy(() =>
   import('../features/persona-identity/persona-identity-page.js').then((m) => ({ default: m.PersonaIdentityPage })),
 );
+const PersonaPublicationPage = lazy(() =>
+  import('../features/persona-publication/publication-page.js').then(m => ({ default: m.PersonaPublicationPage })),
+);
 const PersonaPostsPage = lazy(() =>
   import('../features/persona-posts/persona-posts-page.js').then((m) => ({ default: m.PersonaPostsPage })),
 );
@@ -80,6 +83,7 @@ export function AppRoutes() {
             <Route path="/portfolio/:personaId" element={<PersonaOverviewPage />} />
             <Route path="/portfolio/:personaId/settings" element={<PersonaSettingsPage />} />
             <Route path="/portfolio/:personaId/identity" element={<PersonaIdentityPage />} />
+            <Route path="/portfolio/:personaId/publication" element={<PersonaPublicationPage />} />
             <Route path="/portfolio/:personaId/posts" element={<PersonaPostsPage />} />
             <Route path="/portfolio/:personaId/posts/manage" element={<PersonaContentManagementPage />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />

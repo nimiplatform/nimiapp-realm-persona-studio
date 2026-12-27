@@ -20,7 +20,7 @@ units:
     kind: rule
     title: Materialization source reference
     modality: must
-    statement: Studio local candidates may identify their canonical source as personaCharacter with worldId, sourceId, and sourceContentHash, but Studio invokes no SourceMaterializationPacket operation until a future exact App operation is admitted.
+    statement: Studio local candidates may identify their canonical source as personaCharacter with worldId, sourceId, and sourceContentHash, but Studio invokes no source materialization operations.
     condition: Whenever Studio prepares local source context or materialization is requested.
     failure: Preserve only the local candidate reference and return capability-unavailable before any materialization call.
     relations:
@@ -38,11 +38,11 @@ units:
         target: definition.realm-persona-studio.core.source-materialization-packet
   - id: rule.realm-persona-studio.runtime-ai.r004
     kind: rule
-    title: LocalAgent chat readiness
+    title: Creative readiness belongs to the saved work
     modality: must
-    statement: localAgent chat readiness remains unavailable until an exact SourceMaterializationPacket App operation exists and may then use only owner-visible fields.
-    condition: Whenever Studio generates localAgent chat readiness.
-    failure: Return runtime input unavailable when the packet is missing or a field is not owner-visible.
+    statement: Studio checks the owner's saved character declaration and reviewed files independently of LocalAgent readiness. A valid work can enter Stage without any Conversation.
+    condition: When reviewing a character for creative use.
+    failure: Refuse incomplete or invalid writing and never inspect or control an existing LocalAgent.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.local-agent
@@ -125,6 +125,26 @@ units:
     statement: Voice candidate generation requires an explicit owner selection from client.aiConfig.listOptions with kind preset-voices for the current App audio configuration and submits that exact presetVoiceId through the protected speech-synthesize operation; Studio never invents a voice or writes the candidate selection into PersonaCharacter source state.
     condition: Whenever Studio prepares or submits a voice candidate.
     failure: Preserve the script and render voice selection unavailable or required when the source list cannot be read, the selected voice is missing, or Runtime rejects it; make no audio generation or public voice claim.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.runtime-ai.ai-config-operations
+  - id: rule.realm-persona-studio.runtime-ai.r013
+    kind: rule
+    title: Opening line rehearsal
+    modality: must
+    statement: An explicit opening exercise uses only the current visible character writing and a chosen scene to propose two distinct greeting candidates. Applying one updates only the editable greeting. The owner may audition the current greeting with an explicitly selected preset independently of text generation.
+    condition: When creating or editing a persona.
+    failure: Reject stale or invalid candidates, preserve the current writing, and never initiate a conversation, publish a voice, or submit a profile as part of rehearsal.
+    relations:
+      - type: applies_to
+        target: definition.realm-persona-studio.core.local-candidate
+  - id: rule.realm-persona-studio.runtime-ai.r014
+    kind: rule
+    title: Reuse a reviewed named voice in Studio
+    modality: must
+    statement: Explicitly remembering a voice requires a reviewed audition with a named preset and its matching speech model identity. Future auditions may reuse that selection only while the configured model and current preset catalogue match. Only explicit generation sends the new line. For one formally bound sample with a verified local original, the author may explicitly record its named cloud preset on this device after review. Bind this preference to this account and Persona, the world, the confirmed audio resource and bytes, its delivery generation, and the exact model and preset. Verify current owner binding and catalogue before reuse. This is a local author statement only. It neither proves how audio was made nor grants any right to copy, clone or synthesize a character's voice. It cannot change a publication, overwrite a selected candidate or configure a private companion.
+    condition: When a persona has a preferred Studio voice or the owner saves one.
+    failure: Do not substitute a default or a similarly named voice, replay a generation, change AIConfig, or claim the preference is a Realm voice. Preserve the saved take and show an actionable mismatch.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.runtime-ai.ai-config-operations

@@ -1,3 +1,4 @@
+import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -166,6 +167,7 @@ function PersonaRosterItem({
   const reducedMotion = useNimiReducedMotion();
   const { t } = useStudioI18n();
   const label = persona.displayName || persona.id;
+  const local = useStudioMedia(persona.id, 'portrait', 'display');
   const item = (
     <motion.button
       type="button"
@@ -188,7 +190,7 @@ function PersonaRosterItem({
       ) : null}
       <Avatar
         alt={label}
-        src={persona.avatarUrl}
+        src={local.url || persona.avatarUrl}
         size="md"
         shape="rounded"
         tone="accent"
