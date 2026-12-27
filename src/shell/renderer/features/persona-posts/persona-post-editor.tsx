@@ -1,3 +1,4 @@
+import { useWritingRequest } from '../portfolio/use-writing-request.js';
 import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.post.r009
@@ -129,7 +130,7 @@ export function PersonaPostEditor({
   const [pendingDeleteDraftId, setPendingDeleteDraftId] = useState<string | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const [activeQueueItem, setActiveQueueItem] = useState<string | null>(null);
-  const [polishing, setPolishing] = useState(false);
+  const { busy: polishing, run: requestPolish, cancel: stopPolish } = useWritingRequest(persona.id);
   const [polishFailure, setPolishFailure] = useState<StudioCopyKey | null>(null);
   const [polishProposal, setPolishProposal] = useState<RuntimePostCopyProposal | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState(() => editorSnapshot(visualData?.initialPostCaption ?? '', visualData?.initialPostTags ?? '', null, []));
@@ -142,7 +143,8 @@ export function PersonaPostEditor({
   const mountedRef = useRef(true);
   const mutationPending = saving || deletingDraftId !== null;
   const dirty = editorSnapshot(caption, tagsText, category, attachments) !== savedSnapshot;
-  useStudioNavigationGuard('post', dirty, mutationPending);
+  const [planStatus, setPlanStatus] = useState({ dirty: false, pending: false });
+  useStudioNavigationGuard('post', dirty || planStatus.dirty, mutationPending || planStatus.pending);
   attachmentsRef.current = attachments;
 
 
@@ -177,7 +179,7 @@ export function PersonaPostEditor({
     setEditingDraftId(null);
     setDeletingDraftId(null);
     setActiveQueueItem(null);
-    setPolishing(false);
+    stopPolish();
     setPolishProposal(null);
     setPolishFailure(null);
     if (visualData) {
@@ -329,23 +331,20 @@ export function PersonaPostEditor({
       return;
     }
     setPolishFailure(null);
-    setPolishing(true);
     const revision = editorRevisionRef.current;
-    try {
-      const result = await requestPostCopyPolish(scope, {
+    await requestPolish(async (captured) => {
+      const result = await requestPostCopyPolish(captured, {
         persona,
         draft: currentDraftInput(caption, tagsText),
         intent: t('posts.workspace.aiPolishIntent'),
       });
-      if (!mountedRef.current || revision !== editorRevisionRef.current) return;
+      if (captured.signal.aborted || !mountedRef.current || revision !== editorRevisionRef.current) return;
       if (!result.ok) {
         setPolishFailure(POLISH_FAILURE_COPY_KEYS[result.failure]);
         return;
       }
       setPolishProposal(result.proposal);
-    } finally {
-      setPolishing(false);
-    }
+    });
   }
 
   function applyPolishProposal() {
@@ -441,12 +440,12 @@ export function PersonaPostEditor({
     <div className="ras-post-workspace">
       <section className="ras-post-editor-panel">
         <header className="ras-post-editor-panel__heading">
-          <h2>{t('posts.workspace.writeFor', {
+          <h2>{t(editingDraftId ? 'workshop.notes.edit' : 'posts.workspace.writeFor', {
             persona: personaName,
           })}</h2>
           {editingDraftId ? (
             <div className="ras-post-editor-panel__draft-state">
-              <StatusBadge tone="info">{t('posts.workspace.editingDraft')}</StatusBadge>
+              <StatusBadge tone={dirty ? 'info' : 'success'}>{t(dirty ? 'workshop.save.dirty' : 'workshop.notes.saved')}</StatusBadge>
               <Button tone="secondary" size="sm" disabled={mutationPending} onClick={startNewDraft}>
                 {t('posts.workspace.newDraft')}
               </Button>
@@ -583,7 +582,7 @@ export function PersonaPostEditor({
               <Button
                 tone="primary"
                 loading={saving}
-                disabled={!connected || loading || mutationPending || !caption.trim()}
+                disabled={!connected || loading || mutationPending || !caption.trim() || !dirty}
                 onClick={() => void saveDraft()}
               >
                 {t('posts.workspace.saveAndPreview')}
@@ -594,7 +593,10 @@ export function PersonaPostEditor({
           <InlineAlert tone="info">{t('posts.workspace.publishNote')}</InlineAlert>
         </div>
 
-        {polishing ? <p role="status">{t('posts.workspace.aiPolishing')}</p> : null}
+        {polishing && <div className="ras-opening__actions">
+          <span role="status">{t('posts.workspace.aiPolishing')}</span>
+          <Button tone="secondary" size="sm" onClick={stopPolish}>{t('workshop.idea.stop')}</Button>
+        </div>}
         {polishFailure ? <InlineAlert tone="danger" action={polishFailure === 'posts.workspace.aiPolishRouteUnbound' && <StudioModelRecovery slotId="main" />}>{t(polishFailure)}</InlineAlert> : null}
         {polishProposal ? (
           <section className="ras-post-ai-proposal" aria-label={t('posts.workspace.aiProposalTitle')}>
@@ -696,8 +698,11 @@ export function PersonaPostEditor({
           {t('posts.schedule.loadFailed')}
         </InlineAlert>
       ) : null}
-      <PersonaSchedulePanel persona={persona} schedule={localSchedule} onScheduleChange={setLocalSchedule}
-        disabled={scheduleState.loading || scheduleState.unavailable} />
+      <details className="ras-ai-editor" key={localSchedule?.localKey ?? 'no-plan'} open={Boolean(localSchedule)}>
+        <summary>{t(localSchedule ? 'workshop.notes.plan' : 'workshop.notes.addPlan')}</summary>
+        <PersonaSchedulePanel persona={persona} schedule={localSchedule} onScheduleChange={setLocalSchedule}
+          onEditStatus={setPlanStatus} currentPost={{ caption, tagsText }} disabled={!connected || scheduleState.loading || scheduleState.unavailable} />
+      </details>
       <ConfirmDialog
         open={pendingEditorChange !== null}
         title={t('posts.workspace.discardTitle')} message={t('posts.workspace.discardDescription')}

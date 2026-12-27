@@ -1,3 +1,4 @@
+import { SavedVoicePlayer } from '../portfolio/saved-voice-player.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.post.r001
 import { useEffect, useMemo, useState } from 'react';
@@ -64,19 +65,20 @@ function DraftBoxEntryCard({ entry }: { entry: DraftBoxEntry }) {
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="m-0 text-[length:var(--nimi-type-body-size)] font-semibold">{titleKey ? t(titleKey) : entry.title}</h3>
             <StatusBadge tone={statusTone(entry.status)}>{t(ENTRY_STATUS_KEYS[entry.status])}</StatusBadge>
-            <StatusBadge tone="neutral">{t(ENTRY_BOUNDARY_KEYS[entry.truthBoundary])}</StatusBadge>
+            {entry.truthBoundary === 'local-only' && <StatusBadge tone="neutral">{t(ENTRY_BOUNDARY_KEYS[entry.truthBoundary])}</StatusBadge>}
           </div>
-          <p className="ras-break-anywhere m-0 mt-2 text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-primary)]">
-            {entry.detail}
-          </p>
+          {entry.voice ? <SavedVoicePlayer {...entry.voice} createdAt={entry.createdAt} /> :
+            <p className="ras-break-anywhere m-0 mt-2 whitespace-pre-wrap text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-primary)]">
+              {entry.detail}
+            </p>}
           <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-[length:var(--nimi-type-body-xs-size)] text-[var(--nimi-text-muted)]">
             <span>{t(ENTRY_DESTINATION_KEYS[entry.destination])}</span>
             <time dateTime={entry.createdAt}>{formatDraftUpdatedAt(entry.createdAt, locale)}</time>
           </div>
         </div>
-        <Button tone="secondary" size="sm" onClick={() => navigate(entry.actionPath)}>
+        {!entry.voice && <Button tone="secondary" size="sm" onClick={() => navigate(entry.actionPath)}>
           {t('draftBox.open')}
-        </Button>
+        </Button>}
       </div>
     </Surface>
   );
@@ -110,6 +112,8 @@ function ContentManagementBody({ persona }: { persona: OwnerPortfolioPersonaDeta
     postDrafts,
     localSchedule: scheduleState.schedule,
   }), [creativeHistoryState.records, persona.id, postDrafts, scheduleState.schedule]);
+  const waiting = postsLoading || scheduleState.loading || creativeHistoryState.loading;
+  const incomplete = postsUnavailable || scheduleState.unavailable || creativeHistoryState.unavailable;
   const localOnlyCount = draftBoxEntries.filter((entry) => entry.truthBoundary === 'local-only').length;
   const candidateCount = draftBoxEntries.filter((entry) => entry.truthBoundary === 'candidate-only').length;
   const dueCount = draftBoxEntries.filter((entry) => entry.status === 'ready-when-due').length;
@@ -152,11 +156,11 @@ function ContentManagementBody({ persona }: { persona: OwnerPortfolioPersonaDeta
                 </p>
               </div>
               <StatusBadge tone={draftBoxEntries.length > 0 ? 'info' : 'neutral'}>
-                {t('draftBox.count', { count: draftBoxEntries.length })}
+                {waiting ? t('common.loading') : incomplete ? t('common.sourceUnavailable') : t('draftBox.count', { count: draftBoxEntries.length })}
               </StatusBadge>
             </div>
             <div className="mt-4 grid gap-3">
-              {postsLoading || scheduleState.loading ? <p>{t('common.loadingEllipsis')}</p> : draftBoxEntries.length === 0 ? (
+              {waiting ? <p>{t('common.loadingEllipsis')}</p> : !incomplete && draftBoxEntries.length === 0 ? (
                 <EmptyState title={t('draftBox.emptyTitle')} description={t('draftBox.emptyDescription')} />
               ) : draftBoxEntries.map((entry) => (
                 <DraftBoxEntryCard key={entry.id} entry={entry} />
@@ -171,15 +175,15 @@ function ContentManagementBody({ persona }: { persona: OwnerPortfolioPersonaDeta
             <dl className="m-0 mt-3 grid gap-2">
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-muted)]">{t('contentManagement.summary.candidates')}</dt>
-                <dd className="m-0 font-semibold">{candidateCount}</dd>
+                <dd className="m-0 font-semibold">{waiting ? t('common.loading') : incomplete ? t('common.sourceUnavailable') : candidateCount}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-muted)]">{t('contentManagement.summary.localOnly')}</dt>
-                <dd className="m-0 font-semibold">{localOnlyCount}</dd>
+                <dd className="m-0 font-semibold">{waiting ? t('common.loading') : incomplete ? t('common.sourceUnavailable') : localOnlyCount}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[length:var(--nimi-type-body-sm-size)] text-[var(--nimi-text-muted)]">{t('contentManagement.summary.due')}</dt>
-                <dd className="m-0 font-semibold">{dueCount}</dd>
+                <dd className="m-0 font-semibold">{waiting ? t('common.loading') : incomplete ? t('common.sourceUnavailable') : dueCount}</dd>
               </div>
             </dl>
           </Surface>

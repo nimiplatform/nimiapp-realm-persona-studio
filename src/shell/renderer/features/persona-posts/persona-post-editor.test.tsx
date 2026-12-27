@@ -145,3 +145,21 @@ describe('persona post editor draft isolation', () => {
     expect(await screen.findByRole('button', { name: record.caption })).toBeTruthy();
   });
 });
+
+it('copies an existing draft into an optional plan without approving it or losing edits on navigation', async () => {
+  const selected = await seedDraft('A pencil by the river.');
+  const router = showEditor('/?draft=' + selected.id);
+  await screen.findByDisplayValue(selected.caption);
+  expect((screen.getByRole('button', { name: 'Save draft' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText(/Plan a time for this post/));
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy text and tags from the editor' }));
+  const plan = screen.getByRole('textbox', { name: 'Scheduled post copy' }) as HTMLTextAreaElement;
+  expect(plan.value).toBe(selected.caption);
+  expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+  fireEvent.change(plan, { target: { value: 'Separate text.' } });
+  await act(async () => { await router.navigate('/away'); });
+  expect(router.state.location.pathname).toBe('/');
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(plan.value).toBe('Separate text.');
+  expect((await screen.findByRole('textbox', { name: 'Post copy' }) as HTMLTextAreaElement).value).toBe(selected.caption);
+});

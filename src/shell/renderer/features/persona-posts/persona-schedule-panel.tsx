@@ -58,12 +58,16 @@ export function PersonaSchedulePanel({
   persona,
   schedule,
   onScheduleChange,
+  currentPost,
+  onEditStatus,
   disabled = false,
 }: {
   persona: OwnerPortfolioPersonaDetail;
   schedule: LocalPostScheduleRecord | null;
   onScheduleChange: (next: LocalPostScheduleRecord | null) => void;
   disabled?: boolean;
+  onEditStatus?: (status: { dirty: boolean; pending: boolean }) => void;
+  currentPost?: Pick<LocalPostDraftInput, 'caption' | 'tagsText'>;
 }) {
   const scope = useStudioScope();
   const { t } = useStudioI18n();
@@ -172,6 +176,9 @@ export function PersonaSchedulePanel({
   const today = new Date();
   const minimumDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   const savedCaption = schedule?.candidate.postCandidate.realmCreatePost.caption ?? '';
+  const dirty = caption !== savedCaption || tagsText !== (schedule ? scheduleTagsText(schedule) : '')
+    || Boolean(localDate || localTime || humanReviewed);
+  useEffect(() => { onEditStatus?.({ dirty, pending }); }, [onEditStatus, dirty, pending]);
 
   return (
     <Surface tone="card" padding="lg" className="ras-radius-xl" aria-label={t('posts.schedule.panelTitle')}>
@@ -210,6 +217,14 @@ export function PersonaSchedulePanel({
       {scheduleDue ? <InlineAlert tone="info">{t('posts.schedule.dueDescription')}</InlineAlert> : null}
 
       <fieldset disabled={disabled || pending} className="mt-4 grid min-w-0 gap-4">
+        {currentPost?.caption.trim() && !caption.trim() && !tagsText.trim() && (
+          <Button tone="secondary" size="sm" onClick={() => {
+            setCaption(currentPost.caption);
+            setTagsText(currentPost.tagsText);
+            setHumanReviewed(false);
+            setErrors([]);
+          }}>{t('workshop.notes.useText')}</Button>
+        )}
         <FieldShell label={t('posts.schedule.captionLabel')}>
           <TextareaField
             value={caption}
@@ -282,11 +297,7 @@ export function PersonaSchedulePanel({
           <Button tone="primary" loading={pending} onClick={saveSchedule}>
             {t('posts.schedule.save')}
           </Button>
-          {schedule ? (
-            <Button tone="ghost" onClick={clearSchedule}>
-              {t('posts.schedule.clear')}
-            </Button>
-          ) : null}
+
         </div>
         <InlineAlert tone="info">{t('posts.schedule.boundaryNote')}</InlineAlert>
       </fieldset>
