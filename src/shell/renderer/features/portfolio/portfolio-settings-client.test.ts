@@ -258,9 +258,12 @@ describe('owner PersonaCharacter settings client', () => {
 
 });
 
-it('does not replace a character changed in Realm while its owner was editing', async () => {
+it.each([
+  ['changed content', { ...persona, contentHash: '9'.repeat(64) }],
+  ['same content at a newer revision', { ...persona, contentRevision: persona.contentRevision + 1 }],
+] as const)('keeps the unsaved draft when Realm returns %s', async (_, latest) => {
   personaCharacter.replace.mockClear();
-  personaCharacter.getOwned.mockResolvedValue({ ...persona, contentHash: '9'.repeat(64) });
+  personaCharacter.getOwned.mockResolvedValueOnce(latest);
   const settings = currentSettings();
   const draft = { ...createOwnerPersonaSettingsDraft(settings), greeting: 'An unsaved greeting.' };
   const result = await updateReviewedOwnerPersonaSettings(studioTestScope, persona.id, draft, settings);

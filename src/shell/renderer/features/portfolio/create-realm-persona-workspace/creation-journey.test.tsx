@@ -25,10 +25,11 @@ function setup() {
   const listOwned = vi.fn().mockResolvedValue({ items: [] });
   const create = vi.fn().mockResolvedValue({ ...persona, visibility: 'private' });
   const getOwned = vi.fn().mockResolvedValue({ ...persona, visibility: 'private' });
+  const getWorld = vi.fn().mockResolvedValue(world);
   const scope = createStudioTestScope({
     realm: {
       personaCharacter: { listOwned, create, getOwned },
-      worldCore: { list: async () => [world], get: async () => world },
+      worldCore: { list: async () => [world], get: getWorld },
     },
     storage: {
       readJson: async (path: string) => {
@@ -57,7 +58,7 @@ function setup() {
     </QueryClientProvider></StudioTestProviders>);
     return router;
   }
-  return { docs, listOwned, create, getOwned, saveDraft, open };
+  return { docs, listOwned, create, getOwned, getWorld, saveDraft, open };
 }
 const finish = () => fireEvent.click(screen.getByRole('tab', { name: /Ready to create/ }));
 const createButton = () => screen.getByRole('button', { name: 'Create in Realm' }) as HTMLButtonElement;
@@ -106,6 +107,23 @@ it('resumes a real stored draft, requires an owner check, commits once and reads
   });
   expect(getOwned).toHaveBeenCalledWith(persona.id);
   expect(docs.has(CREATION_DRAFT_HISTORY_STORAGE_PATH)).toBe(false);
+});
+
+it('blocks creation until retry resolves the saved world and keeps the draft intact', async () => {
+  const { open, saveDraft, getWorld, create } = setup();
+  await saveDraft();
+  getWorld.mockRejectedValueOnce({ reasonCode: 'realm-unavailable' });
+  open('/portfolio/create?draft=' + key);
+  await screen.findByText('Unique in your list');
+  finish();
+  expect(screen.getByText(/Worlds could not be loaded/)).toBeTruthy();
+  expect(createButton().disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(createButton().disabled).toBe(false));
+  expect(getWorld).toHaveBeenLastCalledWith(world.id);
+  expect(create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('tab', { name: /Introduction/ }));
+  expect(screen.getByDisplayValue(draft.greeting)).toBeTruthy();
 });
 
 it('blocks a duplicate, clears stale checks during ID edits and recovers after a failed check', async () => {

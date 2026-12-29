@@ -36,7 +36,6 @@ const REWRITES = [
   ['posts.error.scheduleDateTimeRequired', 'Pick a date and time.', '请选择日期和时间。'],
   ['posts.error.scheduleFutureRequired', 'Pick a future time.', '请选择未来的时间。'],
   ['create.world.loadingDescription', 'Loading worlds…', '正在加载世界…'],
-  ['create.worldRecovery.submitDisabled', 'Create stays disabled until a selectable world loads.', '在可选择的世界加载完成前，创建按钮保持禁用。'],
   ['create.reference.uploadUnavailable', 'Local image import is not available through the current Desktop connection.', '当前 Desktop 连接尚未提供本地图片导入能力。'],
   ['create.reference.assetsLoadingDescription', 'Reading your reviewed image drafts from the asset library.', '正在从素材库读取你已确认的图片草稿。'],
   ['create.reference.assetsEmptyDescription', 'No reviewed image with a Realm-readable HTTPS link is available yet.', '目前没有带 Realm 可用 HTTPS 链接且已确认的图片。'],

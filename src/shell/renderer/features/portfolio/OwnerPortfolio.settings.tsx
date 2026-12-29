@@ -1,3 +1,4 @@
+import { WorldPicker, useSelectedWorld } from './create-realm-persona-workspace/world-picker.js';
 import { reconcileSettings, type Resolutions } from './settings-reconcile.js';
 import { useWritingRequest } from './use-writing-request.js';
 import { StudioModelRecovery } from './studio-model-recovery.js';
@@ -13,7 +14,6 @@ import {
   InlineAlert,
   LoadingSkeleton,
   NimiTabs,
-  SelectField,
   StatusBadge,
   Surface,
   TextareaField,
@@ -27,7 +27,6 @@ import {
 import { failureKindCopyKey } from './failure-copy.js';
 import {
   getPortfolioPersonaSettings,
-  listCreateRealmPersonaSelectableWorlds,
   proposeReviewedPortfolioPersonaSettings,
   updateReviewedPortfolioPersonaSettings,
   type RealmOwnerPersonaSettings,
@@ -158,10 +157,10 @@ export function PersonaSettingsForm({
     refetchOnWindowFocus: false,
     refetchOnMount: 'always',
   });
-  const worldsQuery = useQuery({
-    queryKey: ['realm-persona-studio', 'create-persona-worlds'],
-    queryFn: () => listCreateRealmPersonaSelectableWorlds(scope),
-  });
+  const [choosingWorld, setChoosingWorld] = useState(false);
+  const worldChanged = Boolean(draft && base && draft.worldId !== base.homeWorldId);
+  const selectedWorld = useSelectedWorld(draft?.worldId ?? '');
+  const invalidWorld = worldChanged && (selectedWorld.isError || !selectedWorld.data?.name);
   // A refetch must not erase an owner's unsaved writing or silently advance its base hash.
   useEffect(() => {
     if (settingsQuery.isFetchedAfterMount && !settingsQuery.isError && settingsQuery.data && !base) {
@@ -229,7 +228,7 @@ export function PersonaSettingsForm({
   }
 
   async function save() {
-    if (conflict || !connected || !draft || !base || !built?.ok || isSaving || isReviewing) return;
+    if (conflict || invalidWorld || !connected || !draft || !base || !built?.ok || isSaving || isReviewing) return;
     onSavingChange?.(true);
     setIsSaving(true);
     setSaveMessage(null);
@@ -284,14 +283,6 @@ export function PersonaSettingsForm({
       <LoadingSkeleton lines={5} label={t('settings.loadingTitle')} />
     );
   }
-  const worldOptions = (worldsQuery.data || []).map((world) => ({
-    value: world.id,
-    label: (world.name || t('shared.worldUnavailable')) + (['public','private','unlisted','system'].includes(world.status ?? '')
-      ? ' · ' + t(('visibility.value.' + world.status) as StudioCopyKey) : ''),
-    disabled: !world.name,
-  }));
-  if (draft.worldId && !worldOptions.some((option) => option.value === draft.worldId))
-    worldOptions.unshift({ value: draft.worldId, label: persona.world.value || t('shared.worldUnavailable'), disabled: true });
   const changeLabels = changes.map((key) => t(FIELD_LABELS[key]));
   const invalidWriting = built && !built.ok && built.errors.includes('character-writing-invalid');
   return (
@@ -307,7 +298,7 @@ export function PersonaSettingsForm({
           </span>
           {dirty && built?.ok && <span className="ras-maintenance-fields">{changeLabels.join(' · ')}</span>}
         </div>
-        <Button tone="primary" disabled={!connected || !built?.ok || isSaving || isReviewing || !!conflict}
+        <Button tone="primary" disabled={!connected || !built?.ok || invalidWorld || isSaving || isReviewing || !!conflict}
           loading={isSaving} onClick={() => void save()}>
           {t('workshop.save.action')}
         </Button>
@@ -534,16 +525,16 @@ export function PersonaSettingsForm({
                   }} onAdopt={(greeting) => updateDraft({ greeting })} />
                 <details className="ras-workshop-world-details" id={id + '-world'}>
                   <summary>{t('settings.worldLabel')}</summary>
-                  <SelectField
-                    aria-label={t('settings.worldLabel')}
-                    value={draft.worldId}
-                    options={worldOptions}
-                    disabled={worldsQuery.isLoading || worldsQuery.isError}
-                    contentLayer={mode === 'dialog' ? 'dialog' : undefined}
-                    onValueChange={(value) => updateDraft({ worldId: value })}
-                  />
+                  <Button tone="secondary" aria-haspopup="dialog" aria-expanded={choosingWorld}
+                    onClick={() => setChoosingWorld(true)}>
+                    {selectedWorld.isLoading ? t('common.loading')
+                      : selectedWorld.isError ? t('shared.worldUnavailable')
+                      : selectedWorld.data?.name || t('create.world.select')}
+                  </Button>
+                  <WorldPicker open={choosingWorld} selectedWorldId={draft.worldId}
+                    onSelect={worldId => updateDraft({ worldId })} onClose={() => setChoosingWorld(false)} />
                   <p>{t('release.worldChoice')}</p>
-                  {worldsQuery.isError ? <p>{t('settings.worldUnavailable')}</p> : null}
+                  {selectedWorld.isError && <p>{t('settings.worldUnavailable')}</p>}
                 </details>
               </div>
               <div hidden={tab !== 'character'} className="ras-workshop-panel">

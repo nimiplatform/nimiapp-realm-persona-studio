@@ -29,7 +29,7 @@ If this PC has no local copy, use **Choose files from this computer**. Review th
 3. Authorize public access to individual files only if you have permission. Each file becomes public independently, including if a subsequent profile save fails. Verify the complete profile and audience before confirming the replacement. The new version, current media, directory eligibility and viewer prerequisites have separate checks.
 4. To replace an avatar, select the new image and review its original against the previous file if available. The rest of the profile and voice stay intact. To stop sharing, make the current profile private. Review public files separately, including earlier uploads recorded on this PC.
 
-A public profile in a system world such as OASIS stays outside discovery. Unlisted profiles can still be used through an exact source. Existing companions keep their own history and original setting. A public playback sample supplies no entitlement to original audio, generation or cloning.
+OASIS is the default public world. Eligible public profiles in OASIS or another public world can appear in discovery. Unlisted profiles can still be used through an exact source. Existing companions keep their own history and original setting. A public playback sample supplies no entitlement to original audio, generation or cloning.
 
 Every profile replacement needs both conditions from the same owner read. A file access decision expires when its Realm delivery generation changes, even if access returns to the same setting. Keep an older draft open for comparison and explicitly save the reviewed result. The registered packages in this checkout support local review. Publishing requires a matching SDK, Kit, App Shell, Home Runtime and Realm. Unsupported hosts keep the local edition and disable submission. The [Realm follow-up brief](docs/realm-persona-publication-request.zh-CN.md) describes the remaining cross-system checks.
 
@@ -41,7 +41,7 @@ The saved Realm work and the copy in Stage are separate. An edit in Studio is vi
 
 ## Development
 
-Install the registered packages with `pnpm install --frozen-lockfile`. The [product review](docs/persona-studio-product-review.zh-CN.md) records the tested boundaries.
+Install the registered packages with `pnpm install --frozen-lockfile`. The current lockfile predates world search and pagination. Test these features with matching SDK and Kit 0.28.0 candidates, including the native package for your platform, and App Shell 0.29.0. Keep local package overrides out of Git. Update the dependencies and lockfile together once the packages are available. The [product review](docs/persona-studio-product-review.zh-CN.md) records the tested boundaries.
 
 Sign in to Nimi Home, enable Developer Mode and run `pnpm dev` for the supervised app or `pnpm run dev:web` for the browser. Use `pnpm storybook` to inspect components. Start at Studio → Pages → First Persona, Overview or Publication. The examples have no connected storage, Realm write access or AI execution.
 

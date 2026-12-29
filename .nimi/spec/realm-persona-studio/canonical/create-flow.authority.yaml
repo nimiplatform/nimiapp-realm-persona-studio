@@ -127,9 +127,9 @@ units:
     kind: rule
     title: OASIS world recommendation
     modality: must
-    statement: The world selector recommended group contains only OASIS default worlds resolved from WorldCore data and places them first; ordering is local presentation, not a product ranking.
+    statement: Creation and editing share account-scoped WorldCore search and keyset pagination. Only the exact OASIS ID is recommended. A saved, drafted or manually selected world is resolved by ID independently of the visible page. Late reads must not overwrite a choice.
     condition: When rendering the world selector.
-    failure: When WorldCore is unavailable, render world-core-selection-unavailable and block submission.
+    failure: Show an unavailable selection and prevent a new binding without confirmation. The owner may still withdraw unchanged content to private after losing access.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.world-core

@@ -1,8 +1,9 @@
+import { useSelectedWorld } from './world-picker.js';
 import { useStudioNavigationGuard } from '@renderer/app-shell/studio-navigation-guard.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   EmptyState,
   InlineAlert,
@@ -12,14 +13,14 @@ import {
 } from '@nimiplatform/kit/ui';
 import {
   normalizeCreateRealmPersonaDraft,
-  selectOasisDefaultWorld,
+  OASIS_WORLD_ID,
+  hasSelectableWorldName,
   validateCreateRealmPersonaReadiness,
   type ReviewedCreateRealmPersonaPayload,
 } from '../create-persona-draft.js';
 import {
   createReviewedRealmPersonaWithProfileSettings,
   getOwnerPortfolioPersonaDetail,
-  listCreateRealmPersonaSelectableWorlds,
   type RealmPersonaCreateWithProfileSettingsResult,
 } from '../portfolio-client.js';
 import { personaCharacterFailureReason } from '../portfolio-data.js';
@@ -152,22 +153,13 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     };
   }, [actions, dispatch, draftKey]);
 
-  const worldsQuery = useQuery({
-    queryKey: ['realm-persona-studio', 'create-persona-worlds'],
-    queryFn: () => listCreateRealmPersonaSelectableWorlds(scope),
-  });
-  const worlds = worldsQuery.data || [];
-  const selectableWorldIds = useMemo(() => worlds.filter((world) => Boolean(world.name)).map((world) => world.id), [worlds]);
-  const selectedWorld = worlds.find((world) => world.id === draft.selectedWorldId && Boolean(world.name)) || null;
-  const oasisDefaultWorld = selectOasisDefaultWorld(worlds);
-  // OASIS is the local default world: once the source-backed world list is
-  // available and the hydrated draft has no explicit selection, pre-select it.
-  // This is a system-derived default, not an owner edit — it must not flip the
-  // dirty guard or trigger autosave on a pristine draft.
+  const world = useSelectedWorld(draftLoadState === 'ready' ? draft.selectedWorldId || OASIS_WORLD_ID : '');
+  const selectedWorld = !world.isError && world.data && hasSelectableWorldName(world.data) ? world.data : null;
   useEffect(() => {
-    if (draftLoadState !== 'ready' || draft.selectedWorldId || !oasisDefaultWorld) return;
-    actions.applyDefaultWorld(oasisDefaultWorld.id);
-  }, [actions, draft.selectedWorldId, draftLoadState, oasisDefaultWorld]);
+    if (draftLoadState === 'ready' && !draft.selectedWorldId && selectedWorld?.id === OASIS_WORLD_ID) {
+      actions.applyDefaultWorld(OASIS_WORLD_ID);
+    }
+  }, [actions, draft.selectedWorldId, draftLoadState, selectedWorld]);
   const normalizedDraft = useMemo(() => normalizeCreateRealmPersonaDraft(draft), [draft]);
   const draftHistoryLabel = useMemo(() => {
     const label = (normalizedDraft.displayName || normalizedDraft.originalDescription)
@@ -193,7 +185,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     edited,
     draftLoadState,
     draftHistoryLabel,
-    defaultWorldId: oasisDefaultWorld?.id,
+    defaultWorldId: OASIS_WORLD_ID,
     selectedWorldName: selectedWorld?.name ?? undefined,
     normalizedDraft,
     t,
@@ -302,7 +294,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     autosaveState === 'saving' || createMutation.isPending,
   );
 
-  const readiness = validateCreateRealmPersonaReadiness(draft, { selectableWorldIds, handleAvailability });
+  const readiness = validateCreateRealmPersonaReadiness(draft, { resolvedWorldId: selectedWorld?.id ?? null, handleAvailability });
   const reviewErrors = createFieldErrorsFromReadiness(readiness.errors);
   if (normalizedDraft.referenceImageUrl && referenceImage.referenceCandidateLoadFailures.has(normalizedDraft.referenceImageUrl)) {
     reviewErrors.referenceImage = { kind: 'reference-selection-invalid', field: 'referenceImage' };
@@ -339,8 +331,8 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
     createMutation.mutate(readiness.payload);
   }
 
-  const createDisabled = createMutation.isPending || worldsQuery.isLoading || worldsQuery.isError || selectableWorldIds.length === 0;
-  const worldsUnavailable = worldsQuery.isError || (!worldsQuery.isLoading && selectableWorldIds.length === 0);
+  const createDisabled = createMutation.isPending || !selectedWorld;
+  const worldsUnavailable = !world.isLoading && !selectedWorld;
   const seedPrompt = ownerPromptFromDraft(draft);
 
   const renderHeader = () => (
@@ -403,10 +395,9 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
         referenceImageSourceMode={referenceImageSourceMode}
         referenceImageEditorOpen={referenceImageEditorOpen}
         referenceImageLoadFailed={referenceImageLoadFailed}
-        worlds={worlds}
-        worldsLoading={worldsQuery.isLoading}
+        worldsLoading={world.isLoading}
         worldsUnavailable={worldsUnavailable}
-        worldsRetrying={worldsQuery.isFetching}
+        worldsRetrying={world.isFetching}
         selectedWorld={selectedWorld}
         createDisabled={createDisabled || !connected}
         createPending={createMutation.isPending}
@@ -417,7 +408,7 @@ export function CreateRealmPersonaWorkspace({ onCreated, onOpenCreatedPersona }:
         updateDraft={actions.updateDraft}
         onSetReferenceImageEditorOpen={actions.setReferenceImageEditorOpen}
         onReturnToDescribe={actions.returnToDescribeStage}
-        onRetryWorlds={() => void worldsQuery.refetch()}
+        onRetryWorlds={() => void world.refetch()}
         onSubmit={submitCreate}
         onOpenCreatedPersona={onOpenCreatedPersona}
       />

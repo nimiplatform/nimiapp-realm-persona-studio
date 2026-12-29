@@ -9,11 +9,15 @@ import { readPersonaSettings } from './portfolio-settings-client.js';
 import { ownerPersonaDetail, persona } from './portfolio-client.test-helpers.js';
 import { ensureStudioI18nInitialized } from '../../i18n/studio-i18n.js';
 
-const { readSettings } = vi.hoisted(() => ({ readSettings: vi.fn() }));
+const { readSettings, readWorld } = vi.hoisted(() => ({
+  readSettings: vi.fn(),
+  readWorld: vi.fn(async (_scope: unknown, id: string) => ({ id, name: 'Selected ' + id })),
+}));
 vi.mock('./portfolio-client.js', async (importOriginal) => ({
   ...await importOriginal<typeof import('./portfolio-client.js')>(),
   getPortfolioPersonaSettings: readSettings,
-  listCreateRealmPersonaSelectableWorlds: async () => [],
+  getSelectableWorld: readWorld,
+  listSelectableWorlds: async () => [],
 }));
 
 function settings(greeting: string) {
@@ -40,7 +44,11 @@ describe('owner settings editor read baseline', () => {
     render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
     await waitFor(() => expect(readSettings).toHaveBeenCalledOnce());
     expect(screen.queryByDisplayValue('Cached greeting')).toBeNull();
-    await act(async () => finishRead(settings('Latest owner greeting')));
+    await act(async () => finishRead(readPersonaSettings({
+      ...settings('Latest owner greeting').persona, worldId: 'fresh-world',
+    })));
+    expect(await screen.findByText('Selected fresh-world')).toBeTruthy();
+    expect(readWorld).toHaveBeenCalledWith(expect.anything(), 'fresh-world');
     const greeting = await screen.findByDisplayValue('Latest owner greeting');
     fireEvent.change(greeting, { target: { value: 'Unsaved owner writing' } });
     readSettings.mockResolvedValueOnce(settings('New server greeting'));

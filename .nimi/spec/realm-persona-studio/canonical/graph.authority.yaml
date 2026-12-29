@@ -54,9 +54,9 @@ units:
     kind: rule
     title: OASIS default source
     modality: must
-    statement: OASIS defaulting resolves from Realm WorldCore data before submit.
+    statement: After a new draft loads without a selected world, preselect OASIS only from an exact WorldCore read of that ID. Submit an explicit worldId. Editing an existing Persona never defaults its world.
     condition: Whenever OASIS defaulting is required for a create submission.
-    failure: Block submission when Realm WorldCore data does not resolve the OASIS default.
+    failure: Allow manual selection when the default is unavailable. Block creation until the chosen world is resolved.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.world-core

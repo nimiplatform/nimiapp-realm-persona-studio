@@ -19,11 +19,12 @@ import {
 } from './portfolio-data.js';
 import {
   REALM_PERSONA_CREATE_SOURCE,
+  REALM_WORLD_CORE_GET_SOURCE,
   REALM_PERSONA_HANDLE_CHECK_SOURCE,
+  normalizeSelectableWorld,
   normalizeSelectableWorlds,
   normalizeSelectedWorldPreview,
   type NormalizedRealmPersonaHandleAvailability,
-  type RealmPersonaCreationWorldDto,
   type RealmCreatePersonaInput,
   type ReviewedCreateRealmPersonaPayload,
   type SelectableRealmWorld,
@@ -200,9 +201,15 @@ export async function deleteOwnerPortfolioPersona(scope: StudioScope, personaId:
   }
 }
 
-export async function listCreateRealmPersonaSelectableWorlds(scope: StudioScope): Promise<SelectableRealmWorld[]> {
-  const worlds = await listStudioWorldCores(scope, { take: 100 });
-  return normalizeSelectableWorlds([...worlds] as RealmPersonaCreationWorldDto[]);
+export async function listSelectableWorlds(
+  scope: StudioScope, input: { take: number; q?: string; afterId?: string },
+): Promise<SelectableRealmWorld[]> {
+  return normalizeSelectableWorlds(await listStudioWorldCores(scope, input));
+}
+
+export async function getSelectableWorld(scope: StudioScope, worldId: string): Promise<SelectableRealmWorld | null> {
+  const world = await getStudioWorldCoreById(scope, worldId);
+  return world ? { ...normalizeSelectableWorld(world), source: REALM_WORLD_CORE_GET_SOURCE } : null;
 }
 
 export async function getCreateRealmPersonaWorldPreview(scope: StudioScope,

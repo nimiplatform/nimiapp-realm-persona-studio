@@ -62,7 +62,6 @@ export function ReviewStage({
   referenceImageSourceMode,
   referenceImageEditorOpen,
   referenceImageLoadFailed,
-  worlds,
   worldsLoading,
   worldsUnavailable,
   worldsRetrying,
@@ -92,7 +91,6 @@ export function ReviewStage({
   referenceImageSourceMode: 'assets' | 'ai' | null;
   referenceImageEditorOpen: boolean;
   referenceImageLoadFailed: boolean;
-  worlds: SelectableRealmWorld[];
   worldsLoading: boolean;
   worldsUnavailable: boolean;
   worldsRetrying: boolean;
@@ -385,7 +383,6 @@ export function ReviewStage({
                 >
                   <FieldTrigger
                     data-create-field-control
-                    disabled={worldsUnavailable || worldsLoading}
                     onClick={() => setWorldModalOpen(true)}
                     aria-haspopup="dialog"
                     aria-expanded={worldModalOpen}
@@ -498,7 +495,6 @@ export function ReviewStage({
       </div>
       <WorldPicker
         open={worldModalOpen}
-        worlds={worlds}
         selectedWorldId={draft.selectedWorldId}
         onSelect={(worldId) => {
           updateDraft({ selectedWorldId: worldId });

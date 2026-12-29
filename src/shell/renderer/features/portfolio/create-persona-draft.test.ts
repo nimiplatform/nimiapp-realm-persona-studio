@@ -17,13 +17,13 @@ import {
 } from './create-persona-draft.js';
 
 const oasisWorld: RealmPersonaCreationWorldDto = {
-  id: 'world-oasis',
+  id: 'OASIS',
   schemaVersion: 'realm.world-core/v1',
   contentRevision: 1,
   contentHash: 'hash-world-oasis',
   origin: { kind: 'system', sourceId: 'OASIS' },
-  creatorId: null,
-  visibility: 'system',
+  creatorId: '01J00000000000000000000000',
+  visibility: 'public',
   lorebookDeclaration: {
     identityBaseSetting: 'OASIS is the shared source world.',
     worldRules: [],
@@ -91,7 +91,7 @@ const baseInput: CreateRealmPersonaDraftInput = {
   concept: ' Durable public Realm Persona ',
   description: ' Owner-created public identity ',
   ruleText: 'Stay visible and owner-reviewed.',
-  selectedWorldId: ' world-oasis ',
+  selectedWorldId: ' OASIS ',
   visibility: 'public',
   personaArchetype: 'CARING',
   personaTraits: ['GENTLE', 'WISE'],
@@ -111,8 +111,8 @@ describe('create Realm Persona draft normalization', () => {
     const normalized = normalizeSelectableWorlds([unavailable, oasisWorld]);
     expect(normalized).toHaveLength(2);
     expect(normalized[0]!.name).toBeNull();
-    expect(normalized.filter(hasSelectableWorldName).map((world) => world.id)).toEqual(['world-oasis']);
-    expect(selectOasisDefaultWorld(normalized)?.id).toBe('world-oasis');
+    expect(normalized.filter(hasSelectableWorldName).map((world) => world.id)).toEqual(['OASIS']);
+    expect(selectOasisDefaultWorld(normalized)?.id).toBe('OASIS');
   });
   it('normalizes public identity and selected world fields for preview', () => {
     expect(normalizeCreateRealmPersonaDraft(baseInput)).toEqual({
@@ -122,7 +122,7 @@ describe('create Realm Persona draft normalization', () => {
       concept: 'Durable public Realm Persona',
       description: 'Owner-created public identity',
       ruleText: 'Stay visible and owner-reviewed.',
-      selectedWorldId: 'world-oasis',
+      selectedWorldId: 'OASIS',
       visibility: 'public',
       personaArchetype: 'CARING',
       personaTraits: ['GENTLE', 'WISE'],
@@ -218,7 +218,7 @@ describe('create Realm Persona draft normalization', () => {
   it('selects OASIS from the source-backed Realm world list', () => {
     const worlds = normalizeSelectableWorlds([creatorWorld, oasisWorld]);
 
-    expect(selectOasisDefaultWorld(worlds)?.id).toBe('world-oasis');
+    expect(selectOasisDefaultWorld(worlds)?.id).toBe('OASIS');
     expect(worlds[0]?.source).toBe('Nimi App Access realm.worldCore.list');
   });
 
@@ -226,11 +226,11 @@ describe('create Realm Persona draft normalization', () => {
     const worlds = normalizeSelectableWorlds([creatorWorld, oasisWorld]);
     const groups = groupSelectableRealmWorldsForPicker(worlds);
 
-    expect(groups.recommended.map((world) => world.id)).toEqual(['world-oasis']);
+    expect(groups.recommended.map((world) => world.id)).toEqual(['OASIS']);
     expect(groups.others.map((world) => world.id)).toEqual(['world-creator']);
   });
 
-  it('recognizes the source id when OASIS type is unavailable', () => {
+  it('rejects lower-case aliases even when the exact world is missing', () => {
     const worlds = normalizeSelectableWorlds([{
       ...creatorWorld,
       id: 'oasis',
@@ -244,7 +244,7 @@ describe('create Realm Persona draft normalization', () => {
       },
     }]);
 
-    expect(selectOasisDefaultWorld(worlds)?.id).toBe('oasis');
+    expect(selectOasisDefaultWorld(worlds)).toBeNull();
   });
 
   it('keeps OASIS recommended when its display name differs from its source identity', () => {
@@ -257,8 +257,8 @@ describe('create Realm Persona draft normalization', () => {
       },
     }]);
 
-    expect(selectOasisDefaultWorld(worlds)).toMatchObject({ id: 'world-oasis', name: '绿洲' });
-    expect(groupSelectableRealmWorldsForPicker(worlds).recommended.map((world) => world.id)).toEqual(['world-oasis']);
+    expect(selectOasisDefaultWorld(worlds)).toMatchObject({ id: 'OASIS', name: '绿洲' });
+    expect(groupSelectableRealmWorldsForPicker(worlds).recommended.map((world) => world.id)).toEqual(['OASIS']);
   });
 
   it('does not treat an OASIS display label as the default world identity', () => {
@@ -295,10 +295,10 @@ describe('selected world preview normalization', () => {
     } satisfies RealmPersonaCreationWorldDetailDto);
 
     expect(preview).toMatchObject({
-      id: 'world-oasis',
+      id: 'OASIS',
       name: 'OASIS',
       type: 'OASIS',
-      status: 'system',
+      status: 'public',
       contentRating: null,
       tagline: 'The main world',
       description: 'Shared source world.',
@@ -306,7 +306,7 @@ describe('selected world preview normalization', () => {
       themes: ['social', 'realm-persona'],
       personaCount: 2,
       nativeCreationState: null,
-      source: 'Nimi App Access realm.worldCore.list',
+      source: 'Nimi App Access realm.worldCore.get',
     });
   });
 });
@@ -332,7 +332,7 @@ describe('create Realm Persona readiness', () => {
         rulesText: 'Stay visible and owner-reviewed.',
       },
       body: {
-        worldId: 'world-oasis',
+        worldId: 'OASIS',
         visibility: 'public',
         origin: {
           kind: 'manual',
@@ -534,7 +534,7 @@ describe('create Realm Persona readiness', () => {
 
   it('fails readiness when selected world is not source-backed by the current world list', () => {
     const result = validateCreateRealmPersonaReadiness(baseInput, {
-      selectableWorldIds: ['world-creator'],
+      resolvedWorldId: 'world-creator',
       handleAvailability: normalizeRealmPersonaHandleAvailability('mira.persona', {
         available: true,
         normalized: 'mira.persona',

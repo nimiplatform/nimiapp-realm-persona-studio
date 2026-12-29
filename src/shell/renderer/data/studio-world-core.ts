@@ -54,10 +54,10 @@ export function studioWorldCardPresentation(world: StudioWorldCoreDto): StudioWo
 }
 
 export async function listStudioWorldCores(scope: StudioScope,
-  input?: { take?: number },
+  input: { take: number; q?: string; afterId?: string },
   client: StudioWorldCoreClient = getStudioClient(scope),
 ): Promise<readonly StudioWorldCoreDto[]> {
-  return client.realm.worldCore.list({ take: input?.take ?? 100 });
+  return client.realm.worldCore.list(input);
 }
 
 export async function getStudioWorldCoreById(scope: StudioScope,

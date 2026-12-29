@@ -13,7 +13,7 @@ beforeAll(async () => { await ensureStudioI18nInitialized().changeLanguage('zh')
 afterEach(cleanup);
 
 const options = {
-  selectableWorldIds: ['world-oasis'],
+  resolvedWorldId: 'world-oasis',
   handleAvailability: { checked: true, source: REALM_PERSONA_HANDLE_CHECK_SOURCE, handle: 'mira', normalized: 'mira', available: true },
 } as const;
 
@@ -26,7 +26,7 @@ function Harness({ initialDraft, onReview }: {
   return <>
     <BehaviorFields draft={state.draft} fieldErrors={state.fieldErrors} updateDraft={actions.updateDraft} />
     <button onClick={() => {
-      const readiness = validateCreateRealmPersonaReadiness(state.draft, { ...options, selectableWorldIds: [...options.selectableWorldIds] });
+      const readiness = validateCreateRealmPersonaReadiness(state.draft, options);
       actions.setFieldErrors(createFieldErrorsFromReadiness(readiness.errors));
       const first = firstInvalidCreateField(createFieldErrorsFromReadiness(readiness.errors));
       if (first) focusCreateField(first);
@@ -50,7 +50,7 @@ it('lets an owner fill missing fields, focuses the first error, and carries edit
   fireEvent.change(screen.getByRole('textbox', { name: 'TA 如何说话 必填' }), { target: { value: '温柔简洁。' } });
   fireEvent.change(screen.getByRole('textbox', { name: 'TA 会坚持什么底线 必填' }), { target: { value: '不索取隐私。' } });
   fireEvent.click(screen.getByText('Review'));
-  const result = validateCreateRealmPersonaReadiness(reviewed, { ...options, selectableWorldIds: [...options.selectableWorldIds] });
+  const result = validateCreateRealmPersonaReadiness(reviewed, options);
   expect(result.ready).toBe(true);
   if (!result.ready) throw new Error('Expected complete reviewed draft');
   expect(result.payload.body.lorebookDeclaration).toMatchObject({ behavior: ['先倾听，再回应。'], speaking: ['温柔简洁。'], immutableBoundaries: ['不索取隐私。'] });

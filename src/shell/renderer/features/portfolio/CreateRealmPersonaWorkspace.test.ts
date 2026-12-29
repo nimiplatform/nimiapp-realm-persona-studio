@@ -146,7 +146,6 @@ describe('Create Realm Persona workspace v2 shell', () => {
 
     expect(source).toContain('onChange={(event) => updateDraft({ displayName: event.currentTarget.value })}');
     expect(source).toContain('onChange={(event) => updateDraft({ handle: event.currentTarget.value })}');
-    expect(source).toContain('const readiness = validateCreateRealmPersonaReadiness(draft, { selectableWorldIds, handleAvailability })');
     expect(source).toContain('const acceptedFingerprint = acceptPersonaCreationGraphForRealmCreate(creationGraph)');
     expect(source).toContain('validatePersonaCreationGraphForRealmCreate(creationGraph, acceptedFingerprint)');
     expect(source).toContain('setGraphAcceptedFingerprint(acceptedFingerprint)');
@@ -226,16 +225,6 @@ describe('Create Realm Persona workspace v2 shell', () => {
     expect(source).toContain('groupSelectableRealmWorldsForPicker');
   });
 
-  it('pre-selects the source-backed OASIS default world when the draft has no explicit selection', () => {
-    const source = workspaceSource();
-
-    expect(source).toContain('selectOasisDefaultWorld(worlds)');
-    expect(source).toContain("draftLoadState !== 'ready'");
-    expect(source).toContain('actions.applyDefaultWorld(oasisDefaultWorld.id)');
-    expect(source).not.toContain('actions.updateDraft({ selectedWorldId: oasisDefaultWorld.id })');
-    expect(source).not.toContain('fill-default-world');
-  });
-
   it('keeps image generation actual, owner-reviewed, local, and fail-closed without the candidate-slot module', () => {
     const source = workspaceSource();
 
@@ -277,12 +266,9 @@ describe('Create Realm Persona workspace v2 shell', () => {
     expect(source).not.toContain('REFERENCE_IMAGE_CANDIDATE_SLOT_COUNT');
   });
 
-  it('renders world recovery, keeps the prompt view read-only, and exposes a separate editable image prompt', () => {
+  it('keeps the prompt view read-only and exposes a separate editable image prompt', () => {
     const source = workspaceSource();
 
-    expect(source).toContain('workshop.finish.worldUnavailable');
-    expect(source).toContain('create.worldRecovery.retry');
-    expect(source).toContain('create.worldRecovery.submitDisabled');
     expect(source).toContain('PromptReadOnly');
     expect(source).toContain('create.prompt.copy');
     expect(source).toContain('value={draft.referenceImagePrompt}');

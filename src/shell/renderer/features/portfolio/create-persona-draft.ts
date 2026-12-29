@@ -27,6 +27,7 @@ export type RealmPersonaHandleAvailabilityDto = {
 export const REALM_PERSONA_CREATE_SOURCE = 'Nimi App Access realm.personaCharacter.create';
 export const REALM_PERSONA_HANDLE_CHECK_SOURCE = 'Nimi App Access realm.personaCharacter.listOwned';
 export const REALM_WORLD_CORE_LIST_SOURCE = 'Nimi App Access realm.worldCore.list';
+export const REALM_WORLD_CORE_GET_SOURCE = 'Nimi App Access realm.worldCore.get';
 
 export type PersonaArchetype =
   | 'CARING'
@@ -165,12 +166,11 @@ export type NormalizedCreateRealmPersonaDraft = {
 export type SelectableRealmWorld = {
   id: string;
   name: string | null;
-  identityName: string | null;
   type: string | null;
   status: string | null;
   description: string;
   tagline: string;
-  source: typeof REALM_WORLD_CORE_LIST_SOURCE;
+  source: typeof REALM_WORLD_CORE_LIST_SOURCE | typeof REALM_WORLD_CORE_GET_SOURCE;
 };
 
 export type SelectedWorldPreview = {
@@ -185,7 +185,7 @@ export type SelectedWorldPreview = {
   themes: string[];
   personaCount: number | null;
   nativeCreationState: string | null;
-  source: typeof REALM_WORLD_CORE_LIST_SOURCE;
+  source: typeof REALM_WORLD_CORE_LIST_SOURCE | typeof REALM_WORLD_CORE_GET_SOURCE;
 };
 
 export type ReviewedRealmCreatePersonaInput = RealmCreatePersonaInput;
@@ -217,7 +217,7 @@ export type CreateRealmPersonaReadiness =
   };
 
 export type CreateRealmPersonaReadinessOptions = {
-  selectableWorldIds?: string[];
+  resolvedWorldId?: string | null;
   handleAvailability?: NormalizedRealmPersonaHandleAvailability | null | undefined;
 };
 
@@ -451,7 +451,6 @@ export function normalizeSelectableWorld(world: RealmPersonaCreationWorldDto): S
   return {
     id: world.id,
     name: studioWorldCardPresentation(world).worldName,
-    identityName: readString(identity?.name) || null,
     type: readString(identity?.worldType) || world.visibility,
     status: world.visibility,
     description: readString(identity?.summary) || '',
@@ -460,18 +459,15 @@ export function normalizeSelectableWorld(world: RealmPersonaCreationWorldDto): S
   };
 }
 
-export function normalizeSelectableWorlds(worlds: RealmPersonaCreationWorldDto[]): SelectableRealmWorld[] {
+export function normalizeSelectableWorlds(worlds: readonly RealmPersonaCreationWorldDto[]): SelectableRealmWorld[] {
   return worlds.map(normalizeSelectableWorld);
 }
 
+export const OASIS_WORLD_ID = 'OASIS';
+
 // @nimi-authority: rule.realm-persona-studio.create-flow.r010
-export function selectOasisDefaultWorld(input: SelectableRealmWorld[]): NamedSelectableRealmWorld | null {
-  const worlds = input.filter(hasSelectableWorldName);
-  return worlds.find((world) => world.id === 'OASIS')
-    || worlds.find((world) => world.type === 'OASIS')
-    || worlds.find((world) => world.id.toLocaleLowerCase() === 'oasis')
-    || worlds.find((world) => world.identityName?.toLocaleLowerCase() === 'oasis')
-    || null;
+export function selectOasisDefaultWorld(input: readonly SelectableRealmWorld[]): NamedSelectableRealmWorld | null {
+  return input.find((world): world is NamedSelectableRealmWorld => world.id === OASIS_WORLD_ID && hasSelectableWorldName(world)) ?? null;
 }
 
 export type SelectableRealmWorldGroups = {
@@ -486,7 +482,7 @@ export type SelectableRealmWorldGroups = {
  */
 export function groupSelectableRealmWorldsForPicker(input: readonly SelectableRealmWorld[]): SelectableRealmWorldGroups {
   const worlds = input.filter(hasSelectableWorldName);
-  const oasis = selectOasisDefaultWorld([...worlds]);
+  const oasis = selectOasisDefaultWorld(worlds);
   if (!oasis) {
     return { recommended: [], others: [...worlds] };
   }
@@ -496,7 +492,6 @@ export function groupSelectableRealmWorldsForPicker(input: readonly SelectableRe
   };
 }
 
-export const splitSelectableRealmWorldsForPicker = groupSelectableRealmWorldsForPicker;
 
 export function normalizeSelectedWorldPreview(world: RealmPersonaCreationWorldDetailDto): SelectedWorldPreview {
   const core = readRecord(world.core);
@@ -519,7 +514,7 @@ export function normalizeSelectedWorldPreview(world: RealmPersonaCreationWorldDe
     themes,
     personaCount: entities.length,
     nativeCreationState: null,
-    source: REALM_WORLD_CORE_LIST_SOURCE,
+    source: REALM_WORLD_CORE_GET_SOURCE,
   };
 }
 
@@ -572,9 +567,6 @@ export function validateCreateRealmPersonaReadiness(
 ): CreateRealmPersonaReadiness {
   const draft = normalizeCreateRealmPersonaDraft(input);
   const errors: CreateFlowFailure[] = [];
-  const selectableWorldIds = options.selectableWorldIds
-    ? new Set(options.selectableWorldIds.map((worldId) => worldId.trim()).filter(Boolean))
-    : null;
   const handleAvailability = options.handleAvailability;
   const writing = {
     characterIdentity: draft.concept,
@@ -647,7 +639,7 @@ export function validateCreateRealmPersonaReadiness(
     errors.push(createFlowFailure('reference-selection-invalid', { field: 'referenceImage' }));
   }
 
-  if (draft.selectedWorldId && selectableWorldIds && !selectableWorldIds.has(draft.selectedWorldId)) {
+  if (draft.selectedWorldId && options.resolvedWorldId !== undefined && draft.selectedWorldId !== options.resolvedWorldId) {
     errors.push(createFlowFailure('selected-world-not-source-backed', { field: 'selectedWorldId' }));
   }
   if (draft.handle) {
