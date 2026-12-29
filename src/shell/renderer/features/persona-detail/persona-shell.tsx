@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -55,31 +56,31 @@ const TABS: PersonaTabDef[] = [
     key: 'overview',
     labelKey: 'persona.tabs.overview',
     modes: ['owner'],
-    basePath: (personaId) => `/portfolio/${personaId}`,
+    basePath: (personaId) => personaPath(personaId),
   },
   {
     key: 'settings',
     labelKey: 'persona.tabs.settings',
     modes: ['owner'],
-    basePath: (personaId) => `/portfolio/${personaId}/settings`,
+    basePath: (personaId) => `${personaPath(personaId)}/settings`,
   },
   {
     key: 'identity',
     labelKey: 'persona.tabs.identity',
     modes: ['owner'],
-    basePath: (personaId) => `/portfolio/${personaId}/identity`,
+    basePath: (personaId) => `${personaPath(personaId)}/identity`,
   },
   {
     key: 'publication',
     labelKey: 'persona.tabs.publication',
     modes: ['owner'],
-    basePath: (personaId) => '/portfolio/' + personaId + '/publication',
+    basePath: (personaId) => personaPath(personaId) + '/publication',
   },
   {
     key: 'posts',
     labelKey: 'persona.tabs.posts',
     modes: ['owner'],
-    basePath: (personaId) => `/portfolio/${personaId}/posts`,
+    basePath: (personaId) => `${personaPath(personaId)}/posts`,
   },
 ];
 
@@ -337,7 +338,7 @@ export function PersonaHeader({
 }
 
 /**
- * Standard workspace intro card used at the top of each `/portfolio/:personaId/*`
+ * Standard workspace intro card used at the top of each `/portfolio/id/:personaId/*`
  * sub-route. Title + optional badges on the left, optional actions on the
  * right, optional description underneath.
  */
@@ -369,7 +370,7 @@ export function WorkspaceIntro({
 }
 
 function deriveCurrentTab(pathname: string, personaId: string): PersonaShellTabKey {
-  const base = `/portfolio/${personaId}`;
+  const base = personaPath(personaId);
   if (pathname.startsWith(`${base}/settings`)) return 'settings';
   if (pathname.startsWith(`${base}/identity`)) return 'identity';
   if (pathname.startsWith(base + '/publication')) return 'publication';

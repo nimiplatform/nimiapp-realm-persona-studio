@@ -54,7 +54,7 @@ units:
     kind: rule
     title: No implicit publication
     modality: must_not
-    statement: A change of visibility, creative generation, file selection, Stage transfer or local review implicitly uploads, publishes or revokes any media.
+    statement: A draft audience choice, creative generation, file selection, Stage transfer or local review implicitly uploads, publishes or revokes media.
     condition: Whenever a work changes.
     failure: Leave existing access unchanged and require a purpose-specific decision.
     relations:
@@ -106,7 +106,7 @@ units:
     modality: must_not
     statement: Studio renderer code requests or receives direct-upload sessions, signed upload URLs, or storage credentials, or contacts Realm or an upload destination directly.
     condition: Always.
-    failure: Without an admitted operation, keep the local file and show the unavailable action. Use only the current account’s protected SDK for preparation, submission, delivery checks and explicit policy changes.
+    failure: Without an admitted operation, keep the local file and show the unavailable action. Use only the current account’s protected SDK for preparation, submission, delivery checks and the reviewed profile save.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.core.standard-shell
@@ -184,7 +184,7 @@ units:
     kind: rule
     title: App-private publication review and drift
     modality: must
-    statement: A local publication draft belongs to one Persona within its current account and storage partition. Local original files for one reviewed work can be imported through a role-specific preview and explicit acceptance. Preserve existing Studio choices and all Realm fields. Never copy a registration, an upload intent or a previous access decision from another session. It retains a reviewed source revision, fingerprints of the relevant fields and files, proposed descriptions, audience and file selection. Explicit approval is never persisted. Studio compares later changes and requires a new owner review before reusing a draft. A conflicting local save or an edition without its original version basis requires a fresh owner read, explicit reconciliation and a subsequent save. Never silently attach current preconditions to an unbased request. A linked local original may illustrate the owner view only after verifying its current binding, bytes, role and receipt. Display never implies live edge delivery, an editor preference, Stage selection or consent to reuse audio. Previewing earlier media requires verified bytes for the exact role, owning Persona and file receipt. Unavailable originals must remain visibly unavailable.
+    statement: A local publication draft belongs to one Persona within its current account and storage partition. Local original files for one reviewed work can be imported through a role-specific preview and explicit acceptance. Preserve existing Studio choices and all Realm fields. Never copy a registration, upload intent or previous decision from another account or App. It retains a reviewed source revision, fingerprints of the relevant fields and files, proposed descriptions, audience and file selection. Explicit approval is never persisted. Studio compares later changes and requires a new owner review before reusing a draft. A conflicting local save or an edition without its original version basis requires a fresh owner read, explicit reconciliation and a subsequent save. Never silently attach current preconditions to an unbased request. A linked local original may illustrate the owner view only after verifying its current binding, bytes, role and receipt. Display never implies live edge delivery, an editor preference, Stage selection or consent to reuse audio. Unavailable originals must remain visibly unavailable.
     condition: When saving or returning to a publication review.
     failure: Never overwrite a newer local draft on a stale confirmation, forward the draft as a Realm payload or represent it as a server receipt.
     relations:
@@ -192,11 +192,11 @@ units:
         target: definition.realm-persona-studio.core.local-candidate
   - id: rule.realm-persona-studio.asset.private-transfer
     kind: rule
-    title: Individually authorized formal media
+    title: Recover owner transfers for the reviewed edition
     modality: must
-    statement: Avatar, profile cover, portrait, reference images and representative audio use independently verified file identities. Explicit upload starts with account-controlled SIGNED access. Persist the request identity before dispatch and recover using the same intent and matching file facts. Only retry a possibly transmitted file with a new user decision. Do not re-upload a confirmed PUT or pending processing. Foreground progress checks are bounded and read only the exact pending receipts. Do not replay writes, alter drafts or consume results after departure or scope loss. Both public and restricted access require a separate confirmation of the exact READY resource, delivery and positive Realm publication generation. Capture the generation on the receipt the owner saw. A new read can invalidate an earlier decision and cannot substitute a later generation. Pending delivery is ineligible. Treat an account change separately from a resource version conflict. Never replay either decision. A prior upload recorded on this PC may be checked for the selected work and restricted individually after fresh receipt and ownership verification. That history is incomplete and must never grant wider access or publish a prior upload. Bind only a ready resource and never place temporary URLs, credentials, device identifiers, private author drafts or speech model configuration into the profile.
+    statement: Use the formal profileCover role for a cover and preserve reference image slots. Explicit transfers start with account-controlled SIGNED access. Persist the request identity and the reviewed content hash and revision before dispatch. Recover an uncertain transfer only within the same account, App, Persona, revision, content hash, role and file. Retry a possibly transmitted file only after a new user decision. Never resend a confirmed PUT or pending processing. Check active bindings by exact resource and role. A replaced file or an unbound upload from a different edition can be selected again with a new request after review. Never list or change access to retired files. Keep local creative originals. Foreground progress checks are bounded and read only exact pending receipts. Do not replay writes, alter drafts or consume results after scope loss. Bind only verified ready files and never place temporary URLs, credentials, device identifiers, private author drafts or speech model configuration into the profile.
     condition: A protected desktop SDK and Home admit the specific media operation under realm.data.
-    failure: Stop on stale identity, permission loss, changed files or an unconfirmed response. Keep local candidates, distinguish a public resource from public source visibility and require separate confirmation for any later restriction.
+    failure: Stop on stale identity, permission loss, changed files or an unconfirmed response. Keep local candidates and unconfirmed request identities. Never infer public delivery from a successful upload or profile write.
     relations:
       - type: applies_to
         target: definition.realm-persona-studio.asset.asset-candidate

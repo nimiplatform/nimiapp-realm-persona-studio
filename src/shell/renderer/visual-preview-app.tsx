@@ -1,3 +1,4 @@
+import { usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { useRef, useState, type ComponentType } from 'react';
 import { useStudioI18n } from './i18n/use-studio-i18n.js';
 import { StudioNavigationGuardProvider } from './app-shell/studio-navigation-guard.js';
@@ -17,7 +18,7 @@ import {
   TextareaField,
   TextField,
 } from '@nimiplatform/kit/ui';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, ImageIcon, Scan, X } from 'lucide-react';
 import { StudioSidebar } from './app-shell/studio-sidebar/index.js';
 import {
@@ -108,9 +109,9 @@ function useSeedPreviewSettingsCaches(empty: boolean) {
 }
 
 function PreviewPersonaPage({ page: Page }: { page: ComponentType }) {
-  const { personaId = 'visual-xiaomi' } = useParams();
+  const personaId = usePersonaId() ?? 'visual-xiaomi';
   if (!PERSONA_WORKSPACE_VISUAL_FIXTURE_DETAILS[personaId] || !PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA[personaId]) {
-    return <Navigate to="/portfolio/visual-xiaomi" replace />;
+    return <Navigate to="/portfolio/id/visual-xiaomi" replace />;
   }
   return <Page />;
 }
@@ -119,7 +120,7 @@ function PreviewPersonaPage({ page: Page }: { page: ComponentType }) {
 // Runtime, publication response or local storage operation.
 function PreviewPublication() {
   const { t } = useStudioI18n();
-  const { personaId = 'visual-xiaomi' } = useParams();
+  const personaId = usePersonaId() ?? 'visual-xiaomi';
   const [active, setActive] = useState({ avatar: true, cover: true, voice: true });
   const media = PERSONA_WORKSPACE_VISUAL_FIXTURE_DATA[personaId]?.candidates ?? [];
   return <PersonaShell personaId={personaId} current="publication">
@@ -379,16 +380,16 @@ export function PreviewShell({ empty = false }: { empty?: boolean }) {
           <Routes>
             <Route path="/portfolio" element={<PersonaListPage />} />
             <Route path="/portfolio/create" element={<PreviewCreateDescribe />} />
-            <Route path="/portfolio/:personaId" element={<PreviewPersonaPage page={PersonaOverviewPage} />} />
-            <Route path="/portfolio/:personaId/settings" element={<PreviewPersonaPage page={PersonaSettingsPage} />} />
-            <Route path="/portfolio/:personaId/identity" element={<PreviewPersonaPage page={PersonaIdentityPage} />} />
-            <Route path="/portfolio/:personaId/publication" element={<PreviewPersonaPage page={PreviewPublication} />} />
-            <Route path="/portfolio/:personaId/posts" element={<PreviewPersonaPage page={PersonaPostsPage} />} />
-            <Route path="/portfolio/:personaId/posts/manage" element={<PreviewPersonaPage page={PersonaContentManagementPage} />} />
+            <Route path="/portfolio/id/:personaId" element={<PreviewPersonaPage page={PersonaOverviewPage} />} />
+            <Route path="/portfolio/id/:personaId/settings" element={<PreviewPersonaPage page={PersonaSettingsPage} />} />
+            <Route path="/portfolio/id/:personaId/identity" element={<PreviewPersonaPage page={PersonaIdentityPage} />} />
+            <Route path="/portfolio/id/:personaId/publication" element={<PreviewPersonaPage page={PreviewPublication} />} />
+            <Route path="/portfolio/id/:personaId/posts" element={<PreviewPersonaPage page={PersonaPostsPage} />} />
+            <Route path="/portfolio/id/:personaId/posts/manage" element={<PreviewPersonaPage page={PersonaContentManagementPage} />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />
             <Route path="/preview/create-reference-sources" element={<PreviewCreateReferenceSources />} />
             <Route path="/preview/create-describe" element={<PreviewCreateDescribe />} />
-            <Route path="*" element={<Navigate to="/portfolio/visual-xiaomi" replace />} />
+            <Route path="*" element={<Navigate to="/portfolio/id/visual-xiaomi" replace />} />
           </Routes>
         </main>
       </div>

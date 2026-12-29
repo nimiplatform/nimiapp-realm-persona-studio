@@ -47,7 +47,7 @@ describe('Studio shell kit boundary', () => {
     expect(sidebar).toContain('PersonaRosterItem');
     expect(sidebar).toContain("to: '/portfolio'");
     expect(sidebar).toContain('myPersonasNavigationItem');
-    expect(sidebar).toContain('navigate(`/portfolio/${persona.id}${suffix}`)');
+    expect(sidebar).toContain('navigate(`${personaPath(persona.id)}${suffix}`)');
     expect(sidebar).toContain("'/portfolio/create'");
     expect(sidebar).toContain("to: '/assets'");
     expect(sidebar).not.toContain("to: '/curation/forge-imported-system'");

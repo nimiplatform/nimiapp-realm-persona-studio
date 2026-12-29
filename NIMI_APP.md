@@ -7,8 +7,9 @@ Create a Realm Persona, try different portraits and voices, and draft posts. Rev
 ## Getting Started & Core Workflow
 
 ### 1. Shape Character Lore & Persona Profiles
-- Open **My Personas** to continue refining an existing character, or select **Create Persona** to start a new local draft.
-- Define each character's name, handle, home world, backstory, personality traits, greeting, speaking style, and behavioral boundaries.
+- Open **My personas** to continue refining an existing character, or select **Create persona** to start a new local draft. Reopen saved drafts under **My personas → Local drafts**.
+- New drafts default to the official OASIS world when available. In **Select a world**, search Realm by name across all eligible worlds or choose **Show more worlds** to browse further.
+- Define each character's name, handle, backstory, personality traits, greeting, speaking style, and behavioral boundaries.
 - Co-write with your configured local or cloud AI model to draft and polish character concepts, greetings, and structured profile settings. All AI output remains candidate material until you review and apply it.
 
 ### 2. Visual Identity & Private Asset Library
@@ -34,15 +35,21 @@ Choose a world, write the character’s own rules and greeting, and save private
 
 On another PC or in a new workspace, choose **Publish & maintain → Choose files from this computer**. Check your avatar, cover and WAV recording, each up to 8 MiB. **Add to local edition** keeps a copy on this PC. Imported audio is for listening and does not select a voice model or send files to Stage.
 
-**Save local edition** keeps this review on your PC. A local edition never makes the character visible. If you see a message about missing publication support, you can still prepare, audition and reopen an edition.
+**Save local edition** keeps your choices on this PC without changing the Realm profile. If publication is unavailable, you can still edit, audition and reopen your local edition.
 
 ### 6. Publish and revisit
 
-1. On a supported desktop, confirm **Upload privately** for each file. The open page checks progress for a short time. Choose **Check again** if processing continues. After an interruption, check the existing transfer before choosing whether to resend.
-2. Select the audience. **Unlisted** keeps a profile out of search, but someone with the exact source may still be able to use it. A **public** persona in OASIS or another public world can appear in discovery. New drafts start in OASIS when available. You can search for a different world.
-3. Review the rights to each file before making it public. Public files remain public even if you cancel the profile release. Check the writing, original notes and file choices. Confirm the complete edition, then check the verified Realm revision and any remaining issues. Studio displays local originals. Open the public profile in Zhiyu to verify the actual pictures and playback.
-4. To change one image, choose a replacement under **Identity**. Compare it with the retained original where available. Leave the other files unchanged. If the original revision is unknown or has changed, compare the draft with the current profile before saving again. If the file delivery changes, check its access and confirm again. While a file is processing, wait for it to be ready.
-5. **Make current profile private** stops future access by others and leaves pending edits alone. Check the permissions of each file separately. **Check earlier public files** covers uploads recorded for this character on this PC. Already delivered copies may remain.
+1. Open Studio from **Nimi Home** on a supported desktop. In **Publish & maintain**, choose an audience, then **Save local edition**.
+   - **Private** keeps the profile visible only to you.
+   - **Unlisted** keeps the profile out of search. People with a direct reference may still be able to create a companion.
+   - **Public** lets others read the profile. Eligible public personas in OASIS or another public world may appear in search.
+2. Choose **Upload privately** for new files and wait for processing. If interrupted, use **Check this upload** or **Resume transfer** as offered. Only choose **Review re-upload** if you want to send the file again.
+3. Review the writing, images and audio. Check author notes for private information before sharing the profile. To go public, choose **Publish profile** or **Update public profile**, confirm you have permission to share the selection, and submit. This one confirmation covers the profile, selected images and audio previews. For a private draft, choose **Save privately to Realm**. For an unlisted profile, choose **Save as unlisted**.
+4. Check the saved Realm revision. If media delivery is still unverified, choose **Check again** later. Studio previews local originals. Open the public profile in Zhiyu to check what visitors can see and hear.
+
+**Replace an image.** Choose a new image in **Identity**, then return to **Publish & maintain**. Compare **Current profile** with **Proposed** when the originals are available. Leave the other files in place. If the profile changed, review it again. Choose **Start again** when prompted to upload a previously replaced image for this edition.
+
+**Make a profile private.** Choose **Make current profile private** to restrict the current profile and its media without submitting pending edits. To include your edits, choose **Private**, save the local edition and confirm **Save changes and make private**. Access changes can take time. People may still have copies they saved earlier.
 
 A public voice sample is for listening. It gives others no right to reuse or clone the voice. Editing the character does not update someone’s existing companion, conversations or memories.
 

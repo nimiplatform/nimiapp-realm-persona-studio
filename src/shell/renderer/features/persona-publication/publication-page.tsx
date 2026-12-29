@@ -1,5 +1,6 @@
+import { usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { getNimiShell } from '@nimiplatform/app-shell';
 import { Button, InlineAlert, LoadingSkeleton } from '@nimiplatform/kit/ui';
@@ -14,9 +15,9 @@ import { publicationFailure, readPublication, type Desk } from './publication-cl
 import { hasPendingDelivery, observeDeliveries } from './publication-delivery.js';
 import { readReviewFile, saveDraft, type ReviewFile } from './publication-files.js';
 import { type Plan, type Audience, type PublicationProblem,
-  differences, planFrom, writingReady, chosenFiles, chooseEditionFile, PublicationError, samePlan, fingerprint, revision } from './publication-model.js';
-import { changeReviewedAccess, commitReviewedPublication, hasChanges, requireFresh,
-  resourceBlockers, transferReviewedFile, inspectPriorMedia, restrictReviewedSource, type Progress } from './publication-commands.js';
+  differences, planFrom, writingReady, publicMediaReady, chosenFiles, chooseEditionFile, PublicationError, samePlan, fingerprint, revision } from './publication-model.js';
+import { commitReviewedPublication, hasChanges, requireFresh,
+  resourceBlockers, transferReviewedFile, restrictReviewedSource, type Progress } from './publication-commands.js';
 import { PublicationPicker } from './publication-picker.js';
 import { keepOriginals, type LocalPick } from './publication-intake.js';
 import { PublicationDecision, PublicationMedia, commitLabel, type Decision } from './publication-media.js';
@@ -34,8 +35,7 @@ function pickAudience(value: unknown): Audience | undefined {
 }
 
 function refreshPlan(desk: Desk, prior: Plan) {
-  const kept = new Set(desk.files.map(f => f.key));
-  return { ...prior, selected: prior.selected.filter(key => kept.has(key)),
+  return { ...prior, selected: chosenFiles(desk, prior).map(file => file.key),
     remove: prior.remove.filter(id => desk.official.some(r => r.refId === id)) };
 }
 
@@ -72,9 +72,6 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
       damaged = true;
       return null;
     })]);
-    if (prior?.desk.prior && desk.service === 'available') {
-      desk.prior = await inspectPriorMedia(scope, desk);
-    }
     const collision = !!prior && (prior.collision || prior.saved?.etag !== last?.etag);
     const changed = last && (!prior?.reviewAgain || collision)
       ? last.value.source === null ? ['version'] : await differences(desk, last.value)
@@ -87,7 +84,7 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
       for (const key of [...prior.changed, ...drift]) if (!changed.includes(key)) changed.push(key);
     }
     if (scope.signal.aborted || generation.current !== id) return;
-    const selection = previous ?? last?.value.plan ?? planFrom(desk);
+    const selection = refreshPlan(desk, previous ?? last?.value.plan ?? planFrom(desk));
     setNeedsRefresh(false);
     setModel({ desk, saved: last, changed, collision, damaged, reviewAgain: prior?.reviewAgain });
     setPlan(requested ? { ...selection, audience: requested } : selection);
@@ -222,8 +219,7 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
       for (const item of kept) {
         const file = next.files.find(f => f.role === item.role && f.selection.sha256 === item.selection.sha256);
         if (!file) throw new PublicationError('invalidReceipt');
-        nextPlan = chooseEditionFile(next, nextPlan, file,
-          !next.official.some(r => r.role === file.role && r.receipt?.sha256 === file.selection.sha256));
+        nextPlan = chooseEditionFile(next, nextPlan, file, !next.states.get(file.key)?.bound);
       }
       scope.signal.throwIfAborted();
       setModel({ ...model, desk: next, reviewAgain: true });
@@ -231,10 +227,6 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
       setMessage(t('release.importFinished'));
     }, true);
   };
-  const checkEarlier = () => void run(async () => {
-    const prior = await inspectPriorMedia(scope, desk);
-    if (!scope.signal.aborted) setModel({ ...model, desk: { ...desk, prior } });
-  });
 
   const store = (intent: 'edit' | 'reviewWriting') => void run(async () => {
     if (sourceBlocked || (intent === 'reviewWriting' ? !writingReview : stale)) throw new PublicationError('changed');
@@ -251,23 +243,20 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
       await refreshOwner();
       await cache.invalidateQueries({ queryKey: ['studio-bound-originals', personaId] });
       await cache.invalidateQueries({ queryKey: ['realm-persona-studio', 'persona-settings'] });
-      const reloaded = await readPublication(scope, personaId);
+      const reloaded = await load(dirty || saved ? reviewed : undefined, undefined, dirty || saved ? model : undefined);
+      if (!reloaded) return;
       if (reloaded.persona.visibility !== 'private' || reloaded.persona.contentHash !== privateProfile.contentHash ||
           reloaded.persona.contentRevision !== privateProfile.contentRevision) throw new PublicationError('verify');
-      await load(dirty || saved ? reviewed : undefined, undefined, dirty || saved ? model : undefined);
       setMessage(t('release.stopped', { number: privateProfile.contentRevision }));
       return;
     }
     if (d.kind === 'commit') {
       if (!savedPlan || !saved || commitDisabled) throw new PublicationError('changed');
-      const result = await commitReviewedPublication(scope, desk, reviewed, saved.etag, progress);
+      const next = await commitReviewedPublication(scope, desk, reviewed, saved.etag, progress);
       await refreshOwner();
       await cache.invalidateQueries({ queryKey: ['studio-bound-originals', personaId] });
       await cache.invalidateQueries({ queryKey: ['realm-persona-studio', 'persona-settings'] });
-      const next = await readPublication(scope, personaId);
-      if (next.persona.contentHash !== result.persona.contentHash || next.persona.contentRevision !== result.persona.contentRevision) {
-        throw new PublicationError('verify');
-      }
+      scope.signal.throwIfAborted();
       const clean = { ...planFrom(next), selected: [] };
       const verified = await saveDraft(scope, next, clean, saved.etag).catch(() => null);
       if (verified) {
@@ -277,24 +266,24 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
         await load();
         setError('storage');
       }
-      setMessage(t('release.updated', { number: result.persona.contentRevision }) + (result.persona.visibility === 'public'
-        ? ' ' + t(result.live.discoveryBlockers.length === 0 ? 'release.listed' : 'release.notListed') : ''));
+      setMessage(t('release.updated', { number: next.persona.contentRevision }) + (next.persona.visibility === 'public'
+        ? ' ' + t(!publicMediaReady(next) ? 'release.deliveryUnverified'
+          : next.live.discoveryBlockers.length === 0 ? 'release.listed' : 'release.notListed') : ''));
       return;
     }
-    const acknowledgement = d.kind === 'access' ? await changeReviewedAccess(scope, desk, d.receipt, d.target, progress)
-      : await transferReviewedFile(scope, desk, d.file, d.action, progress);
+    const acknowledgement = await transferReviewedFile(scope, desk, d.file, d.action, progress);
     const refreshed = await load(reviewed, undefined, model);
     if (!refreshed) return;
-    const observed = [...refreshed.official.map(r => r.receipt), ...Array.from(refreshed.states.values(), v => v.receipt),
-      ...(refreshed.prior?.receipts ?? [])].find(r => r?.resourceId === acknowledgement.resourceId);
-    if (observed && (observed.sha256 !== acknowledgement.sha256 || observed.deliveryAccess !== acknowledgement.deliveryAccess)) {
+    const observed = refreshed.states.get(d.file.key)?.receipt;
+    if (observed && (observed.resourceId !== acknowledgement.resourceId || observed.sha256 !== acknowledgement.sha256 || observed.deliveryAccess !== acknowledgement.deliveryAccess)) {
       throw new PublicationError('accessChanged');
     }
     const result = observed ?? acknowledgement;
     setMessage(t(result.uploadState === 'CANCELED' ? 'release.done.cancel'
+      : result.uploadState === 'PREPARED' ? 'release.readyToSend'
       : result.deliveryState === 'FAILED' || result.uploadState === 'FAILED' ? 'release.error.failed'
       : !result.ready ? result.deliveryState === 'READY' ? 'release.issue.resource_rendition_unavailable' : 'release.done.processing'
-      : d.kind === 'access' ? 'release.done.access' : 'release.done.store'));
+      : 'release.done.store'));
   }, true);
   return <div className="rps-publication">
     <div className="rps-public-toolbar">
@@ -315,7 +304,7 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
     <div ref={banner} role="status" className="rps-public-feedback">
       {alert}
       {busy && step && <p>{t('release.action.' + step as StudioCopyKey)}</p>}
-      {message && !monitor && <p>{message}</p>}
+      {message && <p>{message}</p>}
       {monitor && <p>{t(monitor === 'watch' ? 'release.progressWatch' : monitor === 'later' ? 'release.progressWait' : 'release.progressUnconfirmed')}</p>}
       {needsRefresh ? <InlineAlert tone="warning">{t('release.checkBeforeAction')}</InlineAlert> : model.damaged ? <InlineAlert tone="warning">{t('release.error.storage')}</InlineAlert> :
         model.collision ? <div className="rps-stale">
@@ -364,7 +353,7 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
             onClick={() => setDecision({ kind: 'restrictProfile' })}>{t('release.stopNow')}</Button>}
         </section>
         <PublicationChecks desk={desk}/>
-        <PublicationMedia pick={() => setPicking(true)} desk={desk} plan={plan} change={change} decide={setDecision} inspectPrior={checkEarlier} disabled={busy || stale}/>
+        <PublicationMedia pick={() => setPicking(true)} desk={desk} plan={plan} change={change} decide={setDecision} disabled={busy || stale}/>
         <section className="rps-public-section rps-description">
           <h3>{t('release.description')}</h3>
           <p className="rps-public-hint">{t('release.explain')}</p>
@@ -382,13 +371,11 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
             </Button>
           </>}
           {unsupported && <p>{t('release.localOnly')}</p>}
-          {[...desk.states.values()].some(state => state.receipt?.deliveryAccess === 'PUBLIC'
-            && !desk.official.some(ref => ref.refId === state.receipt?.resourceId)) && <p>{t('release.publicRisk')}</p>}
           {plan.audience === 'public' && desk.worldVisibility && desk.worldVisibility !== 'public' && <p>{t('release.noCatalog')}</p>}
           {plan.audience === 'unlisted' && <p>{t('release.unlistedAccess')}</p>}
           {textOnly && plan.audience !== 'private' && <p>{t('release.textOnly')}</p>}
           {!unsupported && <p>{t(worldBlocked ? 'release.error.world' : !savedPlan ? 'release.saveFirst' :
-            blocked.length ? pendingFiles ? 'release.nextMedia' : !plan.selected.length && plan.audience !== 'public' ? 'release.partialMissing' : 'release.chooseAccess' : !hasChanges(desk, plan) ? 'release.noChange' :
+            blocked.length ? pendingFiles ? 'release.nextMedia' : 'release.partialMissing' : !hasChanges(desk, plan) ? 'release.noChange' :
             plan.audience === 'private' ? 'release.privateHelp' : 'release.note')}</p>}
           <Button tone={commitDisabled ? 'secondary' : 'primary'} leadingIcon={<Send size={15}/>} disabled={Boolean(commitDisabled)} onClick={() => setDecision({kind: 'commit'})}>
             {t(commitLabel(desk, plan))}
@@ -403,7 +390,7 @@ export function PublicationWorkspace({ personaId }: { personaId: string }) {
 }
 
 export function PersonaPublicationPage() {
-  const { personaId } = useParams<{ personaId: string }>();
+  const personaId = usePersonaId();
   if (!personaId) return null;
   return <PersonaShell personaId={personaId} current="publication">
     {() => <PublicationWorkspace key={personaId} personaId={personaId}/>}

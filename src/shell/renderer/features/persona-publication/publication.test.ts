@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OwnerPersonaCharacter } from '../portfolio/portfolio-data.js';
-import { changeReviewedAccess, commitReviewedPublication, inspectPriorMedia, restrictReviewedSource, resourceBlockers, transferAction, transferReviewedFile } from './publication-commands.js';
+import { commitReviewedPublication, restrictReviewedSource, resourceBlockers, transferAction, transferReviewedFile } from './publication-commands.js';
 import { localOriginal, readDraft, readReviewFile, readIntent, saveDraft } from './publication-files.js';
 import { differences, mergePublication, planFrom, roleOf } from './publication-model.js';
 import { awaitingDelivery, hasPendingDelivery, observeDeliveries } from './publication-delivery.js';
@@ -8,7 +8,7 @@ import { publicationFixture } from './publication-test-fixture.js';
 
 const noop = () => {};
 
-describe('author edition and independently published files', () => {
+describe('owner edition and current media', () => {
   it('keeps an edit in the draft when a retained file cannot be inspected', async () => {
     const f = await publicationFixture();
     const initial = await f.read(), file = initial.files[0]!;
@@ -32,95 +32,111 @@ describe('author edition and independently published files', () => {
     await expect(f.read()).rejects.toThrow('accountChanged');
   });
 
-  it('pins the exact delivery generation across public and private confirmation even after an ABA change', async () => {
+  it('does not bind a pending transfer or substitute a newer generation for the one reviewed', async () => {
     const f = await publicationFixture();
     const initial = await f.read(), file = initial.files[0]!;
-    await transferReviewedFile(f.scope, initial, file, 'prepare', noop);
-    const first = await f.read(), second = await f.read();
-    const one = first.states.get(file.key)!.receipt!;
-    const two = await changeReviewedAccess(f.scope, second, second.states.get(file.key)!.receipt!, 'PUBLIC', noop);
-    const three = await changeReviewedAccess(f.scope, await f.read(), two, 'SIGNED', noop);
-    expect([one.publicationGeneration, two.publicationGeneration, three.publicationGeneration]).toEqual([1,2,3]);
-    expect(three.deliveryAccess).toBe(one.deliveryAccess);
-    for (const target of ['PUBLIC', 'SIGNED'] as const) {
-      await expect(changeReviewedAccess(f.scope, first, one, target, noop)).rejects.toThrow('accessChanged');
-    }
-    expect(f.setAccess.mock.calls.map(([call]) => call.expectedPublicationGeneration)).toEqual([1,2]);
-    expect(f.files.get(one.resourceId)).toMatchObject({deliveryAccess:'SIGNED', publicationGeneration:3});
-    const fresh = await f.read();
-    await changeReviewedAccess(f.scope, fresh, fresh.states.get(file.key)!.receipt!, 'PUBLIC', noop);
-    expect(f.setAccess.mock.lastCall?.[0]).toMatchObject({deliveryAccess:'PUBLIC', expectedPublicationGeneration:3});
-  });
-
-  it('never confirms or binds an undelivered file, even on restriction', async () => {
-    const f = await publicationFixture();
-    const original = await f.read();
-    const file = original.files[0]!;
-    const ready = await transferReviewedFile(f.scope, original, file, 'prepare', noop);
-    const current = await f.read();
-    f.setAccess.mockImplementationOnce(async () => {
-      const record = f.files.get(ready.resourceId)!;
-      Object.assign(record, { ready: false, publicationGeneration: null, deliveryState: 'PUBLISHING', deliveryAccess:'PUBLIC' });
-      return {...record};
-    });
-    const pending = await changeReviewedAccess(f.scope, current, ready, 'PUBLIC', noop);
-    expect(pending.publicationGeneration).toBeNull();
-    const next = await f.read();
-    await expect(changeReviewedAccess(f.scope, next, pending, 'SIGNED', noop)).rejects.toThrow('notReady');
-    for (const value of [0,-1,1.5,2147483648,null]) {
-      await expect(changeReviewedAccess(f.scope, current, {...ready,publicationGeneration:value}, 'PUBLIC', noop)).rejects.toThrow('notReady');
-    }
-    const candidate = {...planFrom(next), audience:'public' as const, selected:[file.key]};
-    expect(resourceBlockers(next, candidate)).toEqual([file.key]);
-    await expect(f.saveAndCommit(candidate)).rejects.toThrow('notReady');
-    expect(f.setAccess).toHaveBeenCalledOnce();
+    const ready = await transferReviewedFile(f.scope, initial, file, 'prepare', noop);
+    const review = await f.read();
+    const plan = { ...planFrom(review), audience: 'public' as const, selected: [file.key] };
+    const saved = await saveDraft(f.scope, review, plan);
+    const record = f.files.get(ready.resourceId)!;
+    record.publicationGeneration = 3;
+    await expect(commitReviewedPublication(f.scope, review, plan, saved.etag, noop)).rejects.toThrow('changed');
+    Object.assign(record, { ready: false, publicationGeneration: null, deliveryState: 'PUBLISHING' });
+    expect(resourceBlockers(await f.read(), plan)).toEqual([file.key]);
+    await expect(f.saveAndCommit(plan)).rejects.toThrow('notReady');
     expect(f.replace).not.toHaveBeenCalled();
   });
 
-  it('preserves the independently published file and draft after a failed profile PUT', async () => {
+  it('leaves a staged file restricted and the draft intact after a failed publication', async () => {
     const f = await publicationFixture();
-    const original = await f.read();
-    const file = original.files[0]!;
-    const ready = await transferReviewedFile(f.scope, original, file, 'prepare', noop);
-    await changeReviewedAccess(f.scope, await f.read(), ready, 'PUBLIC', noop);
+    const original = await f.read(), file = original.files[0]!;
+    await transferReviewedFile(f.scope, original, file, 'prepare', noop);
     const plan = { ...planFrom(original), selected:[file.key], audience:'public' as const, cadence:'Pause after greetings' };
     f.replace.mockRejectedValueOnce({ reasonCode:'content-conflict' });
     await expect(f.saveAndCommit(plan)).rejects.toThrow('conflict');
     expect((await readDraft(f.scope,f.id))?.value.plan).toEqual(plan);
-    expect((await f.read()).states.get(file.key)?.receipt).toMatchObject({publicationGeneration:2,deliveryAccess:'PUBLIC'});
-    await f.choose('portrait', 6);
-    const past = await inspectPriorMedia(f.scope, await f.read());
-    expect(past.receipts).toHaveLength(1);
-    expect(past.receipts[0]).toMatchObject({resourceId:ready.resourceId,publicationGeneration:2,deliveryAccess:'PUBLIC'});
-    expect(f.setAccess).toHaveBeenCalledOnce();
+    expect((await f.read()).states.get(file.key)?.receipt).toMatchObject({publicationGeneration:1,deliveryAccess:'SIGNED'});
+    expect(f.setAccess).not.toHaveBeenCalled();
     expect(f.replace).toHaveBeenCalledOnce();
-    expect(f.storeMedia.mock.calls.filter(([req])=>req.action==='upload')).toHaveLength(1);
   });
 
-  it('keeps a detached file visible during a pending restriction and waits for the new signed delivery', async () => {
+  it('never sends a stale upload request after a text edit, even if the hash changed back', async () => {
     const f = await publicationFixture();
-    const first = await f.read();
-    const one = await transferReviewedFile(f.scope, first, first.files[0]!, 'prepare', noop);
-    const two = await changeReviewedAccess(f.scope, await f.read(), one, 'PUBLIC', noop);
-    await f.choose('portrait', 6);
-    const old = await f.read();
-    old.prior = await inspectPriorMedia(f.scope, old);
-    const asset = f.files.get(one.resourceId)!;
-    f.setAccess.mockImplementationOnce(async input => {
-      expect(input.expectedPublicationGeneration).toBe(2);
-      Object.assign(asset, { ready:false, deliveryState:'PUBLISHING', publicationGeneration:null, deliveryAccess:'SIGNED' });
-      return { ...asset };
+    const before = await f.read(), file = before.files[0]!;
+    await transferReviewedFile(f.scope, before, file, 'prepare', noop);
+    const previous = (await readIntent(f.scope, file))!.value;
+    f.storeMedia.mockClear();
+    f.edit({ contentRevision: before.persona.contentRevision + 2 });
+    const after = await f.read();
+    expect(f.storeMedia).not.toHaveBeenCalled();
+    expect(transferAction(after, file)).toBe('restart');
+    await transferReviewedFile(f.scope, after, file, 'restart', noop);
+    expect(f.storeMedia.mock.calls[0]![0].requestId).not.toBe(previous.requestId);
+    expect((await readIntent(f.scope, file))!.value.resourceId).not.toBe(previous.resourceId);
+  });
+
+  it('recovers a lost preparation response using the original request in the same account only', async () => {
+    const f = await publicationFixture();
+    const before = await f.read(), file = before.files[0]!;
+    f.storeMedia.mockRejectedValueOnce(new Error('lost'));
+    await expect(transferReviewedFile(f.scope, before, file, 'prepare', noop)).rejects.toThrow('lost');
+    const first = (await readIntent(f.scope, file))!.value.requestId;
+    const reopened = await f.read();
+    expect(transferAction(reopened, file)).toBe('resume');
+    await transferReviewedFile(f.scope, reopened, file, 'resume', noop);
+    expect(new Set(f.storeMedia.mock.calls.map(([req]) => req.requestId))).toEqual(new Set([first]));
+    const other = await publicationFixture();
+    await expect(transferReviewedFile(other.scope, await f.read(), file, 'resume', noop)).rejects.toThrow('changed');
+    expect(other.storeMedia).not.toHaveBeenCalled();
+    const separate = await other.read();
+    expect(transferAction(separate, file)).toBe('prepare');
+    await transferReviewedFile(other.scope, separate, file, 'prepare', noop);
+    expect(other.storeMedia.mock.calls[0]![0].requestId).not.toBe(first);
+  });
+
+  it('stops an in-flight upload on account loss without finalizing or replaying', async () => {
+    const f = await publicationFixture();
+    const start = await f.read(), file = start.files[0]!;
+    const store = f.storeMedia.getMockImplementation()!;
+    f.storeMedia.mockImplementation(async input => {
+      if (input.action === 'upload') throw { reasonCode: 'LOCAL_APP_ACCOUNT_CHANGED' };
+      return store(input);
     });
-    const pending = await changeReviewedAccess(f.scope, old, two, 'SIGNED', noop);
-    expect(pending.ready).toBe(false);
-    const desk = { ...await f.read(), prior: await inspectPriorMedia(f.scope, old) };
-    expect(hasPendingDelivery(desk)).toBe(true);
-    expect(desk.prior.receipts).toEqual([pending]);
-    Object.assign(asset, {ready:true, deliveryState:'READY',publicationGeneration:3});
-    const observed = await observeDeliveries(f.scope, desk, () => false);
-    expect(observed?.prior?.receipts[0]).toMatchObject({deliveryAccess:'SIGNED',ready:true,publicationGeneration:3});
-    expect(hasPendingDelivery(observed!)).toBe(false);
-    expect(f.setAccess).toHaveBeenCalledTimes(2);
+    await expect(transferReviewedFile(f.scope, start, file, 'prepare', noop)).rejects.toThrow('accountChanged');
+    expect(f.storeMedia.mock.calls.map(([input]) => input.action)).toEqual(['prepare', 'upload']);
+    expect((await readIntent(f.scope, file))?.value.phase).toBe('sending');
+  });
+
+  it('uses the formal cover purpose and preserves a named reference image slot', () => {
+    expect(roleOf({ kind: 'IMAGE', purpose: 'profileCover' })).toBe('profileCover');
+    expect(roleOf({ kind: 'cover' })).toBeNull();
+    expect(roleOf({ kind: 'image', purpose: 'cover' })).toBeNull();
+    expect(roleOf({ kind: 'referenceImage', purpose: 'pose' })).toBe('referenceImage');
+  });
+
+  it('retains an AAC audition locally but does not create an invalid upload', async () => {
+    const f = await publicationFixture();
+    await f.choose('voice', 3, 'audio/aac');
+    const review = await f.read(), audio = review.files.find(file => file.role === 'voiceSample')!;
+    expect(review.states.get(audio.key)?.error?.problem).toBe('fileFormat');
+    expect(transferAction(review, audio)).toBeNull();
+    expect(f.storeMedia).not.toHaveBeenCalled();
+    expect(await readIntent(f.scope, audio)).toBeNull();
+  });
+
+  it('an unavailable status can only check the existing request, never send its bytes again', async () => {
+    const f = await publicationFixture();
+    const initial = await f.read(), file = initial.files[0]!;
+    const stored = await transferReviewedFile(f.scope, initial, file, 'prepare', noop);
+    const requestId = f.storeMedia.mock.calls[0]![0].requestId;
+    f.storeMedia.mockClear();
+    f.storeMedia.mockRejectedValueOnce(new Error('status unavailable'));
+    const unknown = await f.read();
+    expect(transferAction(unknown, file)).toBe('check');
+    const checked = await transferReviewedFile(f.scope, unknown, file, 'check', noop);
+    expect(checked.resourceId).toBe(stored.resourceId);
+    for (const [call] of f.storeMedia.mock.calls) expect(call).toMatchObject({ action: 'status', requestId });
   });
 
   it('recovers only notes from a local file lacking a version, and refuses a different Persona', async () => {
@@ -140,7 +156,7 @@ describe('author edition and independently published files', () => {
     }
   });
 
-  it('can save a private edition without publishing, release each file explicitly and keep the voice on a later single-image update', async () => {
+  it('publishes the reviewed files with the source, restricts and reopens them, and supports avatar A → B → A', async () => {
     const f = await publicationFixture();
     const base = await f.read();
     const greeting = base.persona.profile.interactionProfile.greeting!;
@@ -158,9 +174,7 @@ describe('author edition and independently published files', () => {
     expect(bound.persona.profile.identity.bodyDescription).toBe('Yellow pencil');
     expect(bound.live.publicMediaIssues).toHaveLength(3);
     const publicPlan = { ...planFrom(await f.read()), audience: 'public' as const };
-    await expect(f.saveAndCommit(publicPlan)).rejects.toMatchObject({problem:'notReady'});
-    expect(f.replace).toHaveBeenCalledOnce();
-    for (const ref of (await f.read()).official) await changeReviewedAccess(f.scope, await f.read(), ref.receipt!, 'PUBLIC', noop);
+    expect(resourceBlockers(await f.read(), publicPlan)).toEqual([]);
     const published = await f.saveAndCommit(publicPlan);
     expect(published.persona.visibility).toBe('public');
     expect(published.live.discoveryBlockers).toEqual([]);
@@ -169,16 +183,10 @@ describe('author edition and independently published files', () => {
     const replacement = edition.files.find(file => file.role === 'avatar')!;
     const newPlan = { ...planFrom(edition), selected: [replacement.key] };
     const newFile = await transferReviewedFile(f.scope, edition, replacement, 'prepare', noop);
-    await changeReviewedAccess(f.scope, await f.read(), newFile, 'PUBLIC', noop);
     const changed = await f.saveAndCommit(newPlan);
     expect(changed.persona.profile.presentation.avatarResourceRef).toBe(newFile.resourceId);
     const other = (p: OwnerPersonaCharacter) => p.profile.assets.resourceRefs.filter(ref => roleOf(ref) !== 'avatar');
-    const afterChange = await f.read();
-    const historical = await inspectPriorMedia(f.scope, afterChange);
-    expect(historical.unverified).toBe(0);
-    expect(historical.receipts.map(item => item.resourceId)).toEqual(['resource-1']);
-    expect(f.list.mock.calls.length).toBeGreaterThan(1);
-    await expect(changeReviewedAccess(f.scope, afterChange, historical.receipts[0]!, 'SIGNED', noop)).rejects.toThrow('changed');
+    expect(changed.persona.profile.assets.resourceRefs.map(ref => ref.kind)).toEqual(['profileCover','voiceSample','avatar']);
     expect(other(changed.persona)).toEqual(other(published.persona));
     expect(changed.persona.profile.interactionProfile).toEqual(published.persona.profile.interactionProfile);
     expect(changed.persona.profile.interactionProfile).toMatchObject({ meetingScenes });
@@ -186,16 +194,23 @@ describe('author edition and independently published files', () => {
     expect(changed.persona.lorebookDeclaration).toEqual(before.persona.lorebookDeclaration);
     const closed = await f.saveAndCommit({ ...planFrom(await f.read()), audience: 'private' });
     expect(closed.live.discoveryBlockers).toEqual(['source_not_public']);
-    expect(f.setAccess).toHaveBeenCalledTimes(4);
-    expect(f.files.get(newFile.resourceId)?.deliveryAccess).toBe('PUBLIC');
-    await changeReviewedAccess(f.scope, await f.read(), f.files.get(newFile.resourceId)!, 'SIGNED', noop);
     expect(f.files.get(newFile.resourceId)?.deliveryAccess).toBe('SIGNED');
-    const prior = await inspectPriorMedia(f.scope, await f.read());
-    const reviewed = { ...await f.read(), prior };
-    await changeReviewedAccess(f.scope, reviewed, prior.receipts[0]!, 'SIGNED', noop);
-    expect(f.files.get('resource-1')?.deliveryAccess).toBe('SIGNED');
-    expect((await inspectPriorMedia(f.scope, reviewed)).receipts).toEqual([]);
-    await expect(changeReviewedAccess(f.scope, reviewed, prior.receipts[0]!, 'PUBLIC', noop)).rejects.toThrow('changed');
+    const reopened = await f.saveAndCommit({ ...planFrom(await f.read()), audience: 'public' });
+    expect(reopened.live.publicMediaIssues).toEqual([]);
+    f.storeMedia.mockClear();
+    f.inspectMedia.mockClear();
+    await f.choose('portrait', 1);
+    const again = await f.read(), first = again.files.find(item => item.role === 'avatar')!;
+    expect(transferAction(again, first)).toBe('restart');
+    expect(f.storeMedia).not.toHaveBeenCalled();
+    const fresh = await transferReviewedFile(f.scope, again, first, 'restart', noop);
+    expect(fresh.resourceId).not.toBe('resource-1');
+    await f.saveAndCommit({ ...planFrom(again), selected: [first.key] });
+    const result = await f.read();
+    expect(result.persona.profile.presentation.avatarResourceRef).toBe(fresh.resourceId);
+    expect(transferAction(result, first)).toBeNull();
+    expect(f.inspectMedia.mock.calls.some(([input]) => input.resourceId === 'resource-1')).toBe(false);
+    expect(f.setAccess).not.toHaveBeenCalled();
   });
 
   it('compares only the retained, verified original after a new portrait is selected', async () => {
@@ -240,7 +255,7 @@ describe('author edition and independently published files', () => {
     }
   });
 
-  it('saves and reopens local drafts on an older Home without making an upstream request', async () => {
+  it('saves and reopens local drafts on a carrier without media operations without making an upstream request', async () => {
     const f = await publicationFixture(true);
     const desk = await f.read();
     const draft = await saveDraft(f.scope, desk, planFrom(desk));
@@ -323,7 +338,7 @@ describe('author edition and independently published files', () => {
     expect(f.storeMedia.mock.calls.slice(before).map(([call]) => call.action)).toEqual(['status','status','status']);
     expect(f.setAccess).not.toHaveBeenCalled();
     expect(f.replace).not.toHaveBeenCalled();
-    for (const uploadState of ['CANCELED', 'FAILED', 'PREPARED']) {
+    for (const uploadState of ['CANCELED', 'FAILED', 'PREPARED'] as const) {
       expect(awaitingDelivery({ ...result, uploadState })).toBe(false);
     }
     Object.assign(actual, { deliveryAccess: 'PUBLIC' });
@@ -350,5 +365,15 @@ describe('author edition and independently published files', () => {
     expect(resourceBlockers(desk,planFrom(desk))).toHaveLength(3);
     const {profileHash: _one,profileCoverage: _two,...profile}=desk.persona.profile;
     expect(()=>mergePublication(profile,desk,planFrom(desk),new Map())).toThrow('notReady');
+  });
+
+  it('stops before uploading when the SDK rejects a media receipt', async () => {
+    const f = await publicationFixture();
+    const desk = await f.read(), file = desk.files[0]!;
+    f.storeMedia.mockRejectedValueOnce({ reasonCode: 'SDK_LOCAL_APP_PROJECTION_INVALID' });
+    await expect(transferReviewedFile(f.scope, desk, file, 'prepare', noop))
+      .rejects.toMatchObject({ problem: 'invalidReceipt' });
+    expect(f.storeMedia.mock.calls.map(([input]) => input.action)).toEqual(['prepare']);
+    expect(f.replace).not.toHaveBeenCalled();
   });
 });

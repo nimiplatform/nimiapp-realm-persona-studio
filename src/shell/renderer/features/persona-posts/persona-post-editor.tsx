@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { useWritingRequest } from '../portfolio/use-writing-request.js';
 import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
@@ -626,7 +627,7 @@ export function PersonaPostEditor({
               tone="ghost"
               size="sm"
               leadingIcon={<Archive size={14} strokeWidth={1.8} />}
-              onClick={() => navigate(`/portfolio/${persona.id}/posts/manage`)}
+              onClick={() => navigate(`${personaPath(persona.id)}/posts/manage`)}
             >
               {t('posts.workspace.openDraftBox')}
             </Button>

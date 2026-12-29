@@ -80,12 +80,12 @@ export function AppRoutes() {
           <Routes location={location}>
             <Route path="/portfolio" element={<PersonaListPage />} />
             <Route path="/portfolio/create" element={<PersonaCreatePage />} />
-            <Route path="/portfolio/:personaId" element={<PersonaOverviewPage />} />
-            <Route path="/portfolio/:personaId/settings" element={<PersonaSettingsPage />} />
-            <Route path="/portfolio/:personaId/identity" element={<PersonaIdentityPage />} />
-            <Route path="/portfolio/:personaId/publication" element={<PersonaPublicationPage />} />
-            <Route path="/portfolio/:personaId/posts" element={<PersonaPostsPage />} />
-            <Route path="/portfolio/:personaId/posts/manage" element={<PersonaContentManagementPage />} />
+            <Route path="/portfolio/id/:personaId" element={<PersonaOverviewPage />} />
+            <Route path="/portfolio/id/:personaId/settings" element={<PersonaSettingsPage />} />
+            <Route path="/portfolio/id/:personaId/identity" element={<PersonaIdentityPage />} />
+            <Route path="/portfolio/id/:personaId/publication" element={<PersonaPublicationPage />} />
+            <Route path="/portfolio/id/:personaId/posts" element={<PersonaPostsPage />} />
+            <Route path="/portfolio/id/:personaId/posts/manage" element={<PersonaContentManagementPage />} />
             <Route path="/assets" element={<AssetsLibraryPage />} />
             <Route path="*" element={<Navigate to="/portfolio" replace />} />
           </Routes>

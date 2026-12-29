@@ -57,7 +57,7 @@ describe('persona post editor draft isolation', () => {
   it('opens the exact saved draft selected from content management', async () => {
     const selected = await seedDraft('Selected draft');
     await seedDraft('Another draft');
-    showEditor(`/portfolio/${persona.id}/posts?draft=${selected.id}`);
+    showEditor(`/portfolio/id/${persona.id}/posts?draft=${selected.id}`);
     await waitFor(() => expect((screen.getByRole('textbox', { name: 'Post copy' }) as HTMLTextAreaElement).value)
       .toBe('Selected draft'));
   });

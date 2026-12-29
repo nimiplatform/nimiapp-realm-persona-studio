@@ -30,7 +30,7 @@ import {
   type SelectableRealmWorld,
   type SelectedWorldPreview,
 } from './create-persona-draft.js';
-const OWNER_PERSONA_PAGE_SIZE = 500;
+const OWNER_PERSONA_PAGE_SIZE = 20;
 
 type RealmCreatePersonaResponse = NimiLocalAppPersonaCharacter;
 
@@ -133,11 +133,16 @@ async function listAllOwnedPersonaCharacters(scope: StudioScope): Promise<readon
   const seenPersonaIds = new Set<string>();
   let afterId: string | undefined;
 
+  let take = OWNER_PERSONA_PAGE_SIZE;
   while (true) {
-    const page = await client.listOwned({
-      take: OWNER_PERSONA_PAGE_SIZE,
-      ...(afterId ? { afterId } : {}),
-    });
+    let page;
+    try {
+      page = await client.listOwned({ take, ...(afterId ? { afterId } : {}) });
+    } catch (error) {
+      if (take === 1 || personaCharacterFailureReason(error) !== 'response-too-large') throw error;
+      take = Math.floor(take / 2);
+      continue;
+    }
     for (const persona of page.items) {
       if (seenPersonaIds.has(persona.id)) {
         throw createNimiError({

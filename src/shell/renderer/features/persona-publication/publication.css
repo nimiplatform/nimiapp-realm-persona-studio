@@ -76,10 +76,7 @@
 .rps-public-feedback { scroll-margin-top: 110px; }
 .rps-public-toolbar { scroll-margin-top: 96px; }
 
-.rps-description-diff,.rps-prior-media { display: grid; gap: 10px; }
-.rps-prior-media { border-top: 1px solid var(--pub-line); padding-top: 8px; }
-.rps-prior-media > button { justify-self: start; }
-.rps-prior-media .rps-media-choice { margin-top: 10px; }
+.rps-description-diff { display: grid; gap: 10px; }
 .rps-description-diff span { color: var(--pub-mute); font-size: 13px; }
 .rps-public-dialog p { white-space: pre-wrap; }
 .rps-draft-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px,100%),1fr)); gap: 12px; padding-block: 10px; }

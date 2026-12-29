@@ -66,8 +66,8 @@ describe('owner PersonaCharacter portfolio client', () => {
     const listed = await listOwnerPortfolioPersonas(studioTestScope);
 
     expect(listed.map((item) => item.id)).toEqual(['persona-1', 'persona-2']);
-    expect(personaCharacter.listOwned).toHaveBeenNthCalledWith(1, { take: 500 });
-    expect(personaCharacter.listOwned).toHaveBeenNthCalledWith(2, { take: 500, afterId: 'persona-1' });
+    expect(personaCharacter.listOwned).toHaveBeenNthCalledWith(1, { take: 20 });
+    expect(personaCharacter.listOwned).toHaveBeenNthCalledWith(2, { take: 20, afterId: 'persona-1' });
   });
 
   it('reads owner detail through getOwned and keeps the canonical safe projection', async () => {
@@ -158,3 +158,37 @@ describe('owner PersonaCharacter portfolio client', () => {
     await expect(listOwnerPortfolioPersonas(studioTestScope)).rejects.toMatchObject({ reasonCode: 'contract-invalid' });
   });
 });
+
+it('keeps a complete portfolio when a later response exceeds 1 MiB', async () => {
+  const rows = Array.from({ length: 503 }, (_, i) => ({
+    ...persona, id: 'persona-' + i,
+    profile: { ...persona.profile,
+      identity: { ...persona.profile.identity, bodyDescription: '界'.repeat(800) },
+      authoring: { ...persona.profile.authoring, notes: i >= 20 && i < 40 ? Array(10).fill('界'.repeat(1800)) : [] },
+    },
+  }));
+  const bytes = (items: unknown) => new TextEncoder().encode(JSON.stringify(items)).length;
+  expect(bytes(rows.slice(0, 500))).toBeGreaterThan(1024 * 1024);
+  const oversized = Object.assign(new Error('limit'), { reasonCode: 'response-too-large' });
+  personaCharacter.listOwned.mockClear().mockImplementation(async ({ afterId, take }) => {
+    const offset = rows.findIndex(row => row.id === afterId) + 1;
+    const items = rows.slice(offset, offset + take);
+    if (bytes(items) > 1024 * 1024) throw oversized;
+    return { items, nextAfterId: items.length === take ? items.at(-1)?.id : undefined };
+  });
+  const listed = await listOwnerPortfolioPersonas(studioTestScope);
+  expect(listed.map(row => row.id)).toEqual(rows.map(row => row.id));
+  expect(personaCharacter.listOwned.mock.calls.slice(0, 4)).toEqual([
+    [{ take: 20 }], [{ take: 20, afterId: 'persona-19' }], [{ take: 10, afterId: 'persona-19' }], [{ take: 10, afterId: 'persona-29' }],
+  ]);
+});
+
+it.each(['response-too-large', 'realm-unavailable', 'request-too-large', 'contract-invalid'])(
+  'keeps a failed owner page visible for %s', async reasonCode => {
+    const error = Object.assign(new Error('failed'), { reasonCode });
+    personaCharacter.listOwned.mockClear().mockRejectedValue(error);
+    await expect(listOwnerPortfolioPersonas(studioTestScope)).rejects.toBe(error);
+    expect(personaCharacter.listOwned.mock.calls.map(([query]) => query.take))
+      .toEqual(reasonCode === 'response-too-large' ? [20, 10, 5, 2, 1] : [20]);
+  },
+);

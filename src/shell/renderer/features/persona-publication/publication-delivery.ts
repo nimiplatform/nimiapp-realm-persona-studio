@@ -12,7 +12,6 @@ export function awaitingDelivery(r?: MediaReceipt) {
 
 export function hasPendingDelivery(desk: Desk) {
   return desk.service === 'available' && (desk.official.some(ref => awaitingDelivery(ref.receipt))
-    || !!desk.prior?.receipts.some(awaitingDelivery)
     || [...desk.states.values()].some(state => awaitingDelivery(state.receipt)));
 }
 
@@ -37,9 +36,6 @@ export async function observeDeliveries(scope: StudioScope, desk: Desk, departed
   for (const ref of desk.official) {
     const receipt = ref.receipt;
     if (receipt) await check(receipt, () => inspectFile(scope, desk.persona, receipt));
-  }
-  for (const receipt of desk.prior?.receipts ?? []) {
-    await check(receipt, () => inspectFile(scope, desk.persona, receipt));
   }
   for (const file of desk.files) {
     const state = desk.states.get(file.key);
@@ -66,6 +62,5 @@ export async function observeDeliveries(scope: StudioScope, desk: Desk, departed
   }
   scope.signal.throwIfAborted();
   if (departed()) return;
-  const prior = desk.prior && { ...desk.prior, receipts: desk.prior.receipts.map(item => updates.get(item.resourceId) ?? item) };
-  return { ...desk, live, originals, states, official, prior };
+  return { ...desk, live, originals, states, official };
 }

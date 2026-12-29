@@ -1,3 +1,4 @@
+import { personaPath, usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { StudioPictures, VoiceSamples } from './identity-choices.js';
 import { useStudioMedia } from '../portfolio/use-studio-identity.js';
 import { useWritingRequest } from '../portfolio/use-writing-request.js';
@@ -7,7 +8,7 @@ import { StudioModelRecovery } from '../portfolio/studio-model-recovery.js';
 import { useStudioConnected, useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.asset.r003
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Image, Mic2, PlayCircle } from 'lucide-react';
 import { Avatar, Button, FieldShell, InlineAlert, nimiToast, StatusBadge, Surface, TextareaField } from '@nimiplatform/kit/ui';
 import {
@@ -222,7 +223,7 @@ function VoiceDemoSection({ persona, history }: { persona: OwnerPortfolioPersona
             <span role="status">{t('opening.recording')}</span>
             <Button tone="secondary" onClick={cancel}>{t('workshop.idea.stop')}</Button>
           </>}
-          <Button tone="secondary" onClick={() => navigate(`/portfolio/${persona.id}/posts/manage`)}>
+          <Button tone="secondary" onClick={() => navigate(`${personaPath(persona.id)}/posts/manage`)}>
             {t('voiceConfig.openDraftBox')}
           </Button>
         </div>
@@ -272,7 +273,7 @@ function IdentityBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
 
 export function PersonaIdentityPage() {
   const { t } = useStudioI18n();
-  const { personaId } = useParams<{ personaId: string }>();
+  const personaId = usePersonaId();
 
   if (!personaId) {
     return (

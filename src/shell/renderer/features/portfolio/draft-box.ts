@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import type { LocalPostDraftRecord } from './local-post-draft-store.js';
 import { voiceSampleScript, type CreativeAssetHistoryRecord } from './creative-asset-history.js';
 import { isLocalPostScheduleDue, type LocalPostScheduleRecord } from './local-post-schedule-store.js';
@@ -61,7 +62,7 @@ export function buildDraftBoxEntries(input: {
     } : {}),
     source: record.source,
     createdAt: record.createdAt,
-    actionPath: `/portfolio/${input.personaId}/identity`,
+    actionPath: `${personaPath(input.personaId)}/identity`,
   }));
 
   const postEntries = input.postDrafts.filter((record) => record.personaId === input.personaId)
@@ -75,7 +76,7 @@ export function buildDraftBoxEntries(input: {
       detail: record.caption,
       source: record.source,
       createdAt: record.updatedAt,
-      actionPath: `/portfolio/${input.personaId}/posts?draft=${encodeURIComponent(record.id)}`,
+      actionPath: `${personaPath(input.personaId)}/posts?draft=${encodeURIComponent(record.id)}`,
     }));
 
   const scheduleEntry = input.localSchedule?.personaId === input.personaId
@@ -89,7 +90,7 @@ export function buildDraftBoxEntries(input: {
       detail: input.localSchedule.candidate.postCandidate.realmCreatePost.caption || '',
       source: input.localSchedule.source,
       createdAt: input.localSchedule.savedAt,
-      actionPath: `/portfolio/${input.personaId}/posts`,
+      actionPath: `${personaPath(input.personaId)}/posts`,
     }]
     : [];
 

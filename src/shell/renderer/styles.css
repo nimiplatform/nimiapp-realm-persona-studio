@@ -2200,7 +2200,7 @@ a {
   }
 }
 
-/* Persona header (compact bar at top of /portfolio/:personaId/*) */
+/* Persona header (compact bar at top of /portfolio/id/:personaId/*) */
 
 .ras-bootstrap-copy {
   display: grid;

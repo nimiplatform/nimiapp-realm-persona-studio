@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { IdeaStarters } from '../persona-workshop/idea-starters.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -326,6 +327,7 @@ export function PersonaListPage() {
   const portfolioQuery = useQuery({
     queryKey: ownerPortfolioListQueryKey(),
     queryFn: () => listOwnerPortfolioPersonas(scope),
+    retry: false,
   });
 
   const draftRefreshRef = useRef({ seq: 0, mounted: true });
@@ -518,7 +520,7 @@ export function PersonaListPage() {
                           worldBannerUrl={worldPresentation?.bannerUrl || null}
                           worldName={worldPresentation?.worldName || null}
                           active={false}
-                          onSelect={() => navigate(`/portfolio/${persona.id}`)}
+                          onSelect={() => navigate(personaPath(persona.id))}
                         />
                       );
                     })}

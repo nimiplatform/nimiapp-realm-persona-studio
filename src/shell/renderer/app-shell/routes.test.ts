@@ -17,11 +17,11 @@ describe('Studio route boundaries', () => {
     const source = routesSource();
 
     expect(source).toContain('path="/portfolio"');
-    expect(source).toContain('path="/portfolio/:personaId"');
-    expect(source).toContain('path="/portfolio/:personaId/settings"');
-    expect(source).toContain('path="/portfolio/:personaId/identity"');
-    expect(source).toContain('path="/portfolio/:personaId/posts"');
-    expect(source).toContain('path="/portfolio/:personaId/posts/manage"');
+    expect(source).toContain('path="/portfolio/id/:personaId"');
+    expect(source).toContain('path="/portfolio/id/:personaId/settings"');
+    expect(source).toContain('path="/portfolio/id/:personaId/identity"');
+    expect(source).toContain('path="/portfolio/id/:personaId/posts"');
+    expect(source).toContain('path="/portfolio/id/:personaId/posts/manage"');
     expect(source).not.toContain('path="/worlds"');
     expect(source).not.toContain('path="/creator-personas/:personaId"');
     expect(source).not.toContain('path="/curation/forge-imported-system"');
@@ -33,9 +33,9 @@ describe('Studio route boundaries', () => {
   it('removes obsolete workspace routes', () => {
     const source = routesSource();
 
-    expect(source).not.toContain('path="/portfolio/:personaId/settings/voice"');
-    expect(source).not.toContain('path="/portfolio/:personaId/posts/schedule"');
-    expect(source).not.toContain('path="/portfolio/:personaId/preview"');
+    expect(source).not.toContain('path="/portfolio/id/:personaId/settings/voice"');
+    expect(source).not.toContain('path="/portfolio/id/:personaId/posts/schedule"');
+    expect(source).not.toContain('path="/portfolio/id/:personaId/preview"');
     expect(source).not.toContain('PersonaVoiceConfigPage');
     expect(source).not.toContain('PersonaPostsSchedulePage');
     expect(source).not.toContain('PersonaPublicPreviewPage');

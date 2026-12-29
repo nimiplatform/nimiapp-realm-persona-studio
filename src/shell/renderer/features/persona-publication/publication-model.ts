@@ -1,32 +1,22 @@
-import type { NimiLocalAppPersonaCharacterProfileInput } from '@nimiplatform/sdk/app';
+import type { NimiLocalAppPersonaCharacterProfileInput, NimiPersonaMediaReceipt, NimiPersonaReadiness } from '@nimiplatform/sdk/app';
 import type { OwnerPersonaCharacter } from '../portfolio/portfolio-data.js';
 import type { StudioSelection } from '../portfolio/studio-identity.js';
 import { characterWritingFromDeclaration, characterWritingIssues } from '../portfolio/persona-character-authoring.js';
 import { validOwnerVersion } from '../portfolio/portfolio-settings-client.js';
 import { personaStorageKey } from '../../app-shell/persona-storage-key.js';
+import type { FileState } from './publication-client.js';
 
 export const roles = ['avatar', 'profileCover', 'portrait', 'referenceImage', 'voiceSample'] as const;
 export type Role = typeof roles[number];
 export type Audience = 'private' | 'unlisted' | 'public';
 export type StudioFile = { key: string; imported?: boolean; role: Role; selection: StudioSelection; sizeBytes: number; blob: Blob };
-export type Access = 'PUBLIC' | 'SIGNED';
-export type MediaReceipt = {
-  resourceId: string; role: Role; deliveryAccess: Access; sha256: string; ready: boolean;
-  publicationGeneration: number | null;
-  deliveryState: string; uploadState: string; expiresAt: string; failureCode: string;
-  revocationNotBefore: string; putConfirmed: boolean; sizeBytes: number; mediaType: string;
-};
+export type MediaReceipt = NimiPersonaMediaReceipt;
 export function delivered(receipt?: MediaReceipt): receipt is MediaReceipt & { publicationGeneration: number; ready: true } {
   return !!receipt && receipt.ready && receipt.deliveryState === 'READY' && typeof receipt.publicationGeneration === 'number'
     && Number.isInteger(receipt.publicationGeneration) && receipt.publicationGeneration >= 1 && receipt.publicationGeneration <= 2147483647;
 }
 
-export type LiveCheck = {
-  personaCharacterId: string; contentRevision: number; contentHash: string; sourceHash: string; worldId: string;
-  coverageStatus: string; validityStatus: string;
-  publicMediaIssues: readonly { refId: string; path: string; code: string }[];
-  discoveryBlockers: readonly string[]; packetBlockers: readonly string[];
-};
+export type LiveCheck = NimiPersonaReadiness;
 export type Official = { refId: string; role: Role | null; receipt?: MediaReceipt };
 export type Plan = {
   audience: Audience;
@@ -42,7 +32,7 @@ export type Revision = {
 export type Review = {
   persona: OwnerPersonaCharacter;
   worldName: string; worldVisibility: string;
-  files: StudioFile[]; official: Official[];
+  files: StudioFile[]; official: Official[]; states: Map<string, FileState>;
   live?: LiveCheck;
   missing: Role[];
   service: 'available' | 'unsupported' | 'offline' | 'stale';
@@ -53,7 +43,7 @@ export type PublicationDraft = {
 };
 export type PublicationProblem = 'unsupported' | 'changed' | 'invalid' | 'notReady' | 'unavailable' |
   'invalidReceipt' | 'processing' | 'conflict' | 'storage' | 'interrupted' | 'verify' | 'permission' |
-  'expired' | 'uncertain' | 'world' | 'rights' | 'unconfirmed' | 'access' | 'failed' | 'obsolete' | 'notFound' | 'accessChanged' | 'accountChanged' | 'fileSize' | 'fileFormat' | 'fileUnreadable';
+  'expired' | 'uncertain' | 'world' | 'rights' | 'unconfirmed' | 'failed' | 'obsolete' | 'notFound' | 'accessChanged' | 'accountChanged' | 'fileSize' | 'transferSize' | 'fileFormat' | 'fileUnreadable';
 export class PublicationError extends Error {
   constructor(readonly problem: PublicationProblem) { super(problem); }
 }
@@ -66,8 +56,13 @@ export function sameSource(v: Revision, p: OwnerPersonaCharacter) {
     v.contentHash === p.contentHash && v.sourceHash === p.sourceHash && v.visibility === p.visibility;
 }
 export function roleOf(ref: { kind: string; purpose?: string }) {
-  const value = ref.kind === 'image' || ref.kind === 'audio' ? ref.purpose : ref.kind;
-  return roles.find(role => role === (value === 'cover' ? 'profileCover' : value)) ?? null;
+  const kind = ref.kind.toLowerCase();
+  const value = kind === 'image' || kind === 'audio' ? ref.purpose : ref.kind;
+  return roles.find(role => role === value) ?? null;
+}
+export function publicMediaReady(review: Review) {
+  return !!review.live && !review.live.publicMediaIssues.length && review.official.every(
+    ref => delivered(ref.receipt) && ref.receipt.deliveryAccess === 'PUBLIC');
 }
 export function writingReady(p: OwnerPersonaCharacter) {
   return p.visibility !== 'system' && p.validity.status === 'valid' && !p.validity.issues.length
@@ -79,9 +74,8 @@ export function planFrom(review: Review): Plan {
     audience: p.visibility === 'system' ? 'private' : p.visibility,
     bodyDescription: p.profile.identity.bodyDescription ?? '',
     tone: p.profile.interactionProfile.tone ?? '', cadence: p.profile.interactionProfile.cadence ?? '',
-    selected: files.filter((file, index) => (file.role === 'referenceImage' || files.findIndex(f => f.role === file.role) === index)
-      && !official.some(ref => ref.role === file.role &&
-        (file.role !== 'referenceImage' || ref.receipt?.sha256 === file.selection.sha256))).map(file => file.key),
+    selected: files.filter((file, index) => file.role === 'referenceImage' ? !review.states.get(file.key)?.bound :
+      files.findIndex(f => f.role === file.role) === index && !official.some(ref => ref.role === file.role)).map(file => file.key),
     remove: [],
   };
 }
@@ -99,7 +93,9 @@ export function chooseEditionFile(review: Review, plan: Plan, file: StudioFile, 
 }
 
 export function chosenFiles(review: Review, plan: Plan) {
-  return review.files.filter(file => plan.selected.includes(file.key));
+  // A lost save response can leave the old draft listing files already on
+  // the profile. Only the official reference can retain or detach those.
+  return review.files.filter(file => plan.selected.includes(file.key) && !review.states.get(file.key)?.bound);
 }
 
 export function retainedRefs(review: Review, plan: Plan) {
@@ -152,7 +148,7 @@ export function validateAudience(review: Review, audience: Audience) {
   if (audience === 'public' && !review.worldVisibility) throw new PublicationError('world');
 }
 
-function compareIds(a: { refId: string }, b: { refId: string }) {
+export function compareIds(a: { refId: string }, b: { refId: string }) {
   const encoder = new TextEncoder();
   const x = encoder.encode(a.refId.normalize('NFC')), y = encoder.encode(b.refId.normalize('NFC'));
   for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! - y[i]!;
@@ -178,8 +174,7 @@ export function mergePublication(profile: NimiLocalAppPersonaCharacterProfileInp
   for (const file of chosenFiles(review, plan)) {
     const r = receipts.get(file.key);
     if (!delivered(r) || r.role !== file.role || r.sha256 !== file.selection.sha256
-      || r.sizeBytes !== file.sizeBytes || r.mediaType !== file.selection.mime || !r.resourceId
-      || plan.audience === 'public' && r.deliveryAccess !== 'PUBLIC') throw new PublicationError('notReady');
+      || r.sizeBytes !== file.sizeBytes || r.mediaType !== file.selection.mime || !r.resourceId) throw new PublicationError('notReady');
     refs.push({ refId: r.resourceId, kind: file.role });
     if (file.role === 'avatar') presentation.avatarResourceRef = r.resourceId;
     if (file.role === 'profileCover') presentation.profileCoverResourceRef = r.resourceId;

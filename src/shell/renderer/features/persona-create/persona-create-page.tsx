@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { useNavigate } from 'react-router-dom';
 import { CreateRealmPersonaWorkspace } from '@renderer/features/portfolio/CreateRealmPersonaWorkspace.js';
 
@@ -7,7 +8,7 @@ export function PersonaCreatePage() {
   return (
     <CreateRealmPersonaWorkspace
       onOpenCreatedPersona={(personaId) => {
-        navigate(`/portfolio/${personaId}`, { replace: true });
+        navigate(personaPath(personaId), { replace: true });
       }}
     />
   );

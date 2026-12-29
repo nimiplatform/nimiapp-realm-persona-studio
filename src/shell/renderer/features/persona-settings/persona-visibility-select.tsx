@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -71,7 +72,7 @@ export function VisibilityInlineSelect({
 
   function changeVisibility(next: string) {
     if (next === currentValue || !(PERSONA_VISIBILITY_VALUES as readonly string[]).includes(next)) return;
-    navigate('/portfolio/' + persona.id + '/publication', { state: { audience: next } });
+    navigate(personaPath(persona.id) + '/publication', { state: { audience: next } });
   }
 
   const options: SelectFieldOption[] = PERSONA_VISIBILITY_VALUES.map((value) => ({

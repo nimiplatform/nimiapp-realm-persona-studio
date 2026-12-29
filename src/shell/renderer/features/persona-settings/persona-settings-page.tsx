@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { InlineAlert, Surface } from '@nimiplatform/kit/ui';
 import { PersonaShell } from '@renderer/features/persona-detail/persona-shell.js';
 import { useStudioI18n } from '@renderer/i18n/use-studio-i18n.js';
@@ -6,7 +6,7 @@ import { PersonaSettingsOverview } from './persona-settings-overview.js';
 
 function PersonaSettingsPageForScope() {
   const { t } = useStudioI18n();
-  const { personaId } = useParams<{ personaId: string }>();
+  const personaId = usePersonaId();
 
   if (!personaId) {
     return (

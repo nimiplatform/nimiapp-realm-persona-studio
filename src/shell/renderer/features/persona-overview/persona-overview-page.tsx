@@ -1,9 +1,10 @@
+import { personaPath, usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { CastingCard } from '../persona-casting/casting-card.js';
 import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
 import { useEffect, useMemo, useState } from 'react';
 import { useStudioScope } from '../../app-shell/studio-scope.js';
 import { loadLocalPostDrafts, type LocalPostDraftRecord } from '../portfolio/local-post-draft-store.js';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { AudioLines, CalendarClock, Image, PenLine, Quote, Send, TriangleAlert } from 'lucide-react';
 import { Button, InlineAlert, Statistic, StatusBadge, Surface } from '@nimiplatform/kit/ui';
 import {
@@ -48,7 +49,7 @@ function hasValue(field: SettingField): boolean {
  * from private or unavailable state.
  */
 function deriveOverviewHints(persona: OwnerPortfolioPersonaDetail, localSchedule: LocalPostScheduleRecord | null, hasPortrait: boolean, hasCover: boolean): OverviewHint[] {
-  const base = `/portfolio/${persona.id}`;
+  const base = personaPath(persona.id);
   const hints: OverviewHint[] = [];
 
   if ([persona.displayName, persona.handle, persona.bio, persona.greeting].some(isSourceGap)) {
@@ -156,7 +157,7 @@ export function LatestPostDraft({ personaId }: { personaId: string }) {
       <span>{t('workshop.notes.latest')} · <time dateTime={latest.updatedAt}>{new Date(latest.updatedAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</time></span>
       <h2>{latest.caption.split('\n')[0]?.slice(0, 56)}</h2>
     </div>
-    <Button tone="secondary" size="sm" onClick={() => navigate(`/portfolio/${personaId}/posts?draft=${encodeURIComponent(latest.id)}`)}>
+    <Button tone="secondary" size="sm" onClick={() => navigate(`${personaPath(personaId)}/posts?draft=${encodeURIComponent(latest.id)}`)}>
       {t('workshop.notes.continue')}
     </Button>
   </section>;
@@ -174,13 +175,13 @@ function OverviewBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
           <blockquote>{settingFieldDisplayValue(persona.greeting, t('workshop.overview.noLine'), t)}</blockquote>
         </div>
         <div className="ras-opening__actions">
-          <Button tone="secondary" size="sm" onClick={() => navigate(`/portfolio/${persona.id}/settings`, { state: { focusGreeting: true } })}>
+          <Button tone="secondary" size="sm" onClick={() => navigate(`${personaPath(persona.id)}/settings`, { state: { focusGreeting: true } })}>
             {t('workshop.overview.tune')}
           </Button>
           <Button tone="secondary" size="sm" leadingIcon={<AudioLines size={15} />} onClick={openVoiceEditor}>
             {t('workshop.overview.voice')}
           </Button>
-          <Button tone="secondary" size="sm" leadingIcon={<PenLine size={15} />} onClick={() => navigate(`/portfolio/${persona.id}/posts`)}>
+          <Button tone="secondary" size="sm" leadingIcon={<PenLine size={15} />} onClick={() => navigate(`${personaPath(persona.id)}/posts`)}>
             {t('workshop.overview.post')}
           </Button>
         </div>
@@ -191,7 +192,7 @@ function OverviewBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
             <div className="ras-section-head">
               <h2 className="m-0 text-base font-semibold">{t('persona.tabs.publication')}</h2>
               <Button size="sm" tone="primary" leadingIcon={<Send size={14} />}
-                onClick={() => navigate('/portfolio/' + persona.id + '/publication')}>{t('release.open')}</Button>
+                onClick={() => navigate(personaPath(persona.id) + '/publication')}>{t('release.open')}</Button>
             </div>
             <p className="mt-2 mb-0 text-sm text-[var(--nimi-text-secondary)]">
               {t('release.entry', { number: persona.canonical?.contentRevision ?? '—' })}
@@ -227,7 +228,7 @@ function OverviewBody({ persona }: { persona: OwnerPortfolioPersonaDetail }) {
 
 export function PersonaOverviewPage() {
   const { t } = useStudioI18n();
-  const { personaId } = useParams<{ personaId: string }>();
+  const personaId = usePersonaId();
 
   if (!personaId) {
     return (

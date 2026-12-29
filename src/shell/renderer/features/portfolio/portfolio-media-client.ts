@@ -1,4 +1,4 @@
-import { buildPersonaCharacterReplaceInput, readPersonaSettings, replaceReviewedEdition, sameOwnerVersion } from './portfolio-settings-client.js';
+import { buildPersonaCharacterReplaceInput, readPersonaSettings, sameOwnerVersion } from './portfolio-settings-client.js';
 import { type StudioScope } from '@renderer/app-shell/studio-scope.js';
 import type {
   NimiLocalAppPersonaCharacter,
@@ -232,7 +232,7 @@ export async function selectReviewedPersonaAvatarUrl(scope: StudioScope,
     }
     const profile = withSelectedAvatarExternalRef(client.toProfileInput(latest.profile), submitted.avatarUrl);
     scope.signal.throwIfAborted();
-    const replaced = await replaceReviewedEdition(client, buildPersonaCharacterReplaceInput(readPersonaSettings(latest), profile, latest.visibility));
+    const replaced = await client.replace(buildPersonaCharacterReplaceInput(readPersonaSettings(latest), profile, latest.visibility));
     scope.signal.throwIfAborted();
     return normalizeRealmPersonaAvatarSelectResult(replaced, submitted);
   } catch (error) {

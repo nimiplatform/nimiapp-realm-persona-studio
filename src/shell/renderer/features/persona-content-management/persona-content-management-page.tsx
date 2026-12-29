@@ -1,8 +1,9 @@
+import { personaPath, usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { SavedVoicePlayer } from '../portfolio/saved-voice-player.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 // @nimi-authority: rule.realm-persona-studio.post.r001
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Archive, CalendarClock, FileText, Image, Mic2 } from 'lucide-react';
 import { Button, EmptyState, InlineAlert, StatusBadge, Surface } from '@nimiplatform/kit/ui';
 import { PersonaShell, WorkspaceIntro } from '@renderer/features/persona-detail/persona-shell.js';
@@ -131,7 +132,7 @@ function ContentManagementBody({ persona }: { persona: OwnerPortfolioPersonaDeta
         description={t('contentManagement.description')}
         actions={
           <>
-            <Button tone="secondary" onClick={() => navigate(`/portfolio/${persona.id}/posts`)}>
+            <Button tone="secondary" onClick={() => navigate(`${personaPath(persona.id)}/posts`)}>
               {t('contentManagement.compose')}
             </Button>
           </>
@@ -201,7 +202,7 @@ function ContentManagementBody({ persona }: { persona: OwnerPortfolioPersonaDeta
 
 export function PersonaContentManagementPage() {
   const { t } = useStudioI18n();
-  const { personaId } = useParams<{ personaId: string }>();
+  const personaId = usePersonaId();
 
   if (!personaId) {
     return (

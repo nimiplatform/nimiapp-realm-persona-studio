@@ -51,7 +51,7 @@ function setup() {
     const router = createMemoryRouter([
       { path: '/portfolio', element: route(<PersonaListPage />) },
       { path: '/portfolio/create', element: route(<PersonaCreatePage />) },
-      { path: '/portfolio/:personaId', element: <div>Canonical detail</div> },
+      { path: '/portfolio/id/:personaId', element: <div>Canonical detail</div> },
     ], { initialEntries: [path] });
     render(<StudioTestProviders scope={scope}><QueryClientProvider client={client}>
       <TooltipProvider><RouterProvider router={router} /></TooltipProvider>
@@ -182,5 +182,5 @@ it('uses the actual saved opening for a persona without a portrait and enters th
   if (!enter) throw new Error('Missing profile control');
   fireEvent.click(enter);
   await screen.findByText('Canonical detail');
-  expect(router.state.location.pathname).toBe('/portfolio/' + persona.id);
+  expect(router.state.location.pathname).toBe('/portfolio/id/' + persona.id);
 });

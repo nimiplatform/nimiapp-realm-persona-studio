@@ -1,21 +1,20 @@
-import { useEffect, useState } from 'react';
+import { personaPath } from '@renderer/app-shell/persona-route.js';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, DialogTitle, OverlayShell } from '@nimiplatform/kit/ui';
-import { AudioLines, Image as ImageIcon, LockKeyhole, Globe2 } from 'lucide-react';
-import { useStudioScope } from '../../app-shell/studio-scope.js';
-import { localOriginal } from './publication-files.js';
+import { AudioLines, Image as ImageIcon } from 'lucide-react';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
 import { type StudioCopyKey } from '../../i18n/studio-copy.js';
 import { type Desk } from './publication-client.js';
 import { type TransferAction, expired, transferAction } from './publication-commands.js';
-import { type MediaReceipt, type StudioFile, type Access, type Plan, retainedRefs, chosenFiles, chooseEditionFile, delivered } from './publication-model.js';
+import { type MediaReceipt, type StudioFile, type Plan, retainedRefs, chosenFiles, chooseEditionFile, delivered } from './publication-model.js';
 import { TextChanges } from './publication-review.js';
 import { sourceIssue, useMediaURL } from './publication-preview.js';
 
 export type Decision = { kind: 'transfer'; action: TransferAction; file: StudioFile } |
-  { kind: 'access'; receipt: MediaReceipt; target: Access } | { kind: 'commit' } | { kind: 'restrictProfile' };
+  { kind: 'commit' } | { kind: 'restrictProfile' };
 
-const transferLabels = { prepare: 'release.store', resume: 'release.resume', cancel: 'release.cancel',
+const transferLabels = { prepare: 'release.store', check: 'release.checkUpload', resume: 'release.resume', cancel: 'release.cancel',
   resend: 'release.resend', restart: 'release.restart' } as const;
 
 export function commitLabel(desk: Desk, plan: Plan): StudioCopyKey {
@@ -41,16 +40,6 @@ export function mediaStatus(receipt?: MediaReceipt): StudioCopyKey {
   return receipt.deliveryAccess === 'PUBLIC' ? 'release.public' : 'release.signed';
 }
 
-function AccessButton({ receipt, decide }: { receipt: MediaReceipt; decide: (value: Decision) => void }) {
-  const { t } = useStudioI18n();
-  const makePublic = receipt.deliveryAccess === 'SIGNED';
-  if (!delivered(receipt)) return null;
-  return <Button size="sm" tone="secondary" leadingIcon={makePublic ? <Globe2 size={14}/> : <LockKeyhole size={14}/>}
-    onClick={() => decide({ kind: 'access', receipt: Object.freeze({ ...receipt }), target: makePublic ? 'PUBLIC' : 'SIGNED' })}>
-    {t(makePublic ? 'release.makePublic' : 'release.restrict')}
-  </Button>;
-}
-
 function ReceiptNote({ file }: { file: MediaReceipt }) {
   const { t, locale } = useStudioI18n();
   return <>
@@ -66,8 +55,8 @@ function Thumbnail({ file }: { file: StudioFile }) {
     <span className="rps-media-thumb"><AudioLines size={18} /></span>;
 }
 
-type Props = { pick: () => void; inspectPrior: () => void; desk: Desk; plan: Plan; change: (next: Plan) => void; decide: (value: Decision) => void; disabled: boolean };
-export function PublicationMedia({ desk, plan, change, decide, disabled, inspectPrior, pick }: Props) {
+type Props = { pick: () => void; desk: Desk; plan: Plan; change: (next: Plan) => void; decide: (value: Decision) => void; disabled: boolean };
+export function PublicationMedia({ desk, plan, change, decide, disabled, pick }: Props) {
   const { t } = useStudioI18n();
   const navigate = useNavigate();
   const selected = chosenFiles(desk, plan);
@@ -77,7 +66,7 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
     <div className="rps-public-row">
       <h3>{t('release.media')}</h3>
       <Button size="sm" tone="ghost" leadingIcon={<ImageIcon size={15}/>}
-        onClick={() => navigate('/portfolio/' + desk.persona.id + '/identity')}>{t('release.art')}</Button>
+        onClick={() => navigate(personaPath(desk.persona.id) + '/identity')}>{t('release.art')}</Button>
     </div>
     <p className="rps-public-hint">{t('release.mediaHint')}</p>
     <Button size="sm" tone="secondary" disabled={disabled} onClick={pick}>{t('release.importFiles')}</Button>
@@ -88,10 +77,9 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
       const state = desk.states.get(file.key);
       const receipt = state?.receipt;
       const action = transferAction(desk, file);
-      const bound = desk.official.some(r => r.role === file.role && r.refId === receipt?.resourceId);
       const key = 'release.role.' + file.role as StudioCopyKey;
       const name = t(key) + (file.imported ? ' · ' + t('release.imported') : '');
-      if (bound) return null;
+      if (state?.bound) return null;
       return <div className="rps-media-choice" key={file.key}>
         <label>
           <input type="checkbox" checked={enabled} disabled={disabled}
@@ -99,7 +87,9 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
             onChange={() => change(chooseEditionFile(desk, plan, file, !enabled))} />
           <Thumbnail file={file} />
           <span><strong>{name}</strong>{file.selection.voiceChoice ? ' · ' + file.selection.voiceChoice.name : null}
-            <small>{t(state?.error ? 'release.unverified' : mediaStatus(receipt))}</small>
+            <small>{t(state?.error?.problem === 'fileFormat' ? 'release.error.fileFormat'
+              : state?.error?.problem === 'transferSize' ? 'release.error.transferSize'
+              : state?.error ? 'release.unverified' : mediaStatus(receipt))}</small>
             {receipt && <ReceiptNote file={receipt}/>}
           </span>
         </label>
@@ -107,8 +97,6 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
           onClick={() => decide({ kind: 'transfer', file, action })}>{t(transferLabels[action])}</Button>}
         {canTransfer && receipt?.uploadState === 'PREPARED' && !expired(receipt) && <Button size="sm" tone="ghost"
           onClick={() => decide({ kind: 'transfer', file, action: 'cancel' })}>{t('release.cancel')}</Button>}
-        {canTransfer && receipt && ((enabled && plan.audience !== 'private') || receipt.deliveryAccess === 'PUBLIC') &&
-          <AccessButton receipt={receipt} decide={decide}/>}
         {state?.intent?.value.phase === 'sending' && receipt?.uploadState === 'PREPARED' && <small>{t('release.putUnknown')}</small>}
       </div>;
     })}
@@ -127,8 +115,6 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
               {' · '}{t(ref.receipt ? mediaStatus(ref.receipt) : 'release.unverified')}</small>
           </span>
         </div>
-        {canTransfer && ref.receipt && (ref.receipt.deliveryAccess === 'PUBLIC' || (!removed && !replacing && plan.audience !== 'private')) &&
-          <AccessButton receipt={ref.receipt} decide={decide}/>}
         {!replacing && <Button disabled={disabled} tone="ghost" size="sm" onClick={() => change({ ...plan, remove: removed
           ? plan.remove.filter(id => id !== ref.refId) : [...plan.remove, ref.refId] })}>
           {t(removed ? 'release.retain' : 'release.remove')}
@@ -137,22 +123,6 @@ export function PublicationMedia({ desk, plan, change, decide, disabled, inspect
         {issue && !replacing && !removed && <small>{t(sourceIssue(issue.code))}</small>}
       </div>;
     })}
-    {canTransfer && <div className="rps-prior-media">
-      <Button size="sm" tone="ghost" onClick={inspectPrior}>{t('release.oldCheck')}</Button>
-      <small>{t('release.oldNote')}</small>
-      {desk.prior && <div role="status">
-        {!desk.prior.receipts.length && !desk.prior.unverified && <p>{t('release.oldEmpty')}</p>}
-        {!!desk.prior.unverified && <p>{t('release.oldFailed', { count: desk.prior.unverified })}</p>}
-        {desk.prior.receipts.map(r => <div key={r.resourceId} className="rps-media-choice">
-          <div className="rps-asset-label"><span>
-            <strong>{t('release.role.' + r.role as StudioCopyKey)}</strong> · {t('release.oldLabel')}
-            <small>{t(mediaStatus(r))} · {r.mediaType} · {r.sha256.slice(7, 17)}</small>
-            <ReceiptNote file={r}/>
-          </span></div>
-          {r.deliveryAccess === 'PUBLIC' && <AccessButton receipt={r} decide={decide}/>}
-        </div>)}
-      </div>}
-    </div>}
   </section>;
 }
 
@@ -169,37 +139,19 @@ export function PublicationDecision({ decision, desk, plan, close, accept }: {
   const [rights, setRights] = useState(false);
   const { persona: p } = desk;
   const intent = decision.kind;
-  const title = intent === 'restrictProfile' ? 'release.stopNow' : intent === 'transfer' ? transferLabels[decision.action] : intent === 'access'
-    ? decision.target === 'PUBLIC' ? 'release.makePublic' : 'release.restrict' : commitLabel(desk, plan);
-  const reason = intent === 'restrictProfile' ? 'release.stopHint' : intent === 'transfer' ? decision.action === 'cancel' ? 'release.consent.cancel' : 'release.consent.store'
-    : intent === 'access' ? decision.target === 'PUBLIC' ? 'release.consent.public' : 'release.consent.restrict' : 'release.consent.commit';
-  const file = intent === 'transfer' ? decision.file : intent === 'access' ? desk.files.find(f =>
-    decision.receipt.role === f.role && decision.receipt.sha256 === f.selection.sha256) : undefined;
-  const scope = useStudioScope();
-  const accessReceipt = decision.kind === 'access' ? decision.receipt : undefined;
-  const known = file?.blob ?? (accessReceipt && desk.originals?.get(accessReceipt.resourceId));
-  const [earlier, setEarlier] = useState<Blob | null>();
-  useEffect(() => {
-    let stopped = false;
-    if (!known && accessReceipt) void localOriginal(scope, p.id, accessReceipt).then(result => {
-      if (!stopped) setEarlier(result ?? null);
-    }).catch(() => { if (!stopped && !scope.signal.aborted) setEarlier(null); });
-    return () => { stopped = true; };
-  }, [known, accessReceipt, p.id, scope]);
-  const preview = useMediaURL(known ?? earlier ?? undefined);
-  const role = intent === 'transfer' ? decision.file.role : intent === 'access' ? decision.receipt.role : null;
-  const confirmUse = intent === 'access' && decision.target === 'PUBLIC' || intent === 'commit' && plan.audience !== 'private';
+  const title = intent === 'restrictProfile' ? 'release.stopNow' : intent === 'transfer' ? transferLabels[decision.action] : commitLabel(desk, plan);
+  const reason = intent === 'restrictProfile' ? 'release.stopHint' : intent === 'transfer'
+    ? decision.action === 'check' ? 'release.checkHint' : decision.action === 'cancel' ? 'release.consent.cancel' : 'release.consent.store'
+    : 'release.consent.commit';
+  const file = intent === 'transfer' ? decision.file : undefined;
+  const preview = useMediaURL(file?.blob);
+  const role = file?.role;
+  const confirmUse = intent === 'commit' && plan.audience !== 'private';
   return <OverlayShell open kind="dialog" size="md" onClose={close} contentClassName="rps-public-dialog">
     <DialogTitle>{t(title)}</DialogTitle>
     <p>{p.profile.presentation.displayName} · {t('release.version', { number: p.contentRevision })}</p>
     {role && <strong>{t('release.role.' + role as StudioCopyKey)}</strong>}
     {preview && (role === 'voiceSample' ? <audio controls preload="metadata" src={preview} /> : <img src={preview} alt="" />)}
-    {intent === 'access' && !known && !earlier && <p>{t(earlier === undefined ? 'release.earlierPending' : 'release.noLocal')} · <code>{decision.receipt.resourceId}</code></p>}
-    {intent === 'access' && delivered(decision.receipt) && <strong>
-      {t('release.fileVersion', { number: decision.receipt.publicationGeneration })} · {t(decision.receipt.deliveryAccess === 'PUBLIC' ? 'release.public' : 'release.signed')}
-      {' → '}{t(decision.target === 'PUBLIC' ? 'release.public' : 'release.signed')}
-    </strong>}
-    {intent === 'access' && <small>{decision.receipt.mediaType} · {decision.receipt.sizeBytes.toLocaleString()} B · SHA-256 {decision.receipt.sha256.slice(7, 19)}…</small>}
     {intent === 'commit' && <>
       <strong>{t('release.visibility')} · {t('release.source.' + p.visibility as StudioCopyKey)} → {t('release.source.' + plan.audience as StudioCopyKey)}</strong>
       <TextChanges desk={desk} plan={plan}/>
@@ -209,16 +161,12 @@ export function PublicationDecision({ decision, desk, plan, close, accept }: {
       {plan.audience === 'unlisted' && <p>{t('release.unlistedAccess')}</p>}
       {plan.audience !== 'private' && !chosenFiles(desk, plan).length && !retainedRefs(desk, plan).length && <p>{t('release.textOnly')}</p>}
       {plan.audience !== 'private' ? <p>{t('release.note')}</p> : p.visibility !== 'private' && <p>{t('release.withdrawHint')}</p>}
-      {desk.official.some(r => r.receipt?.deliveryAccess === 'PUBLIC' && !retainedRefs(desk, plan).includes(r)) &&
-        <p>{t('release.leftPublic')}</p>}
       {p.profile.authoring.notes?.length ? <div><strong>{t('release.notesWarning')}</strong><p>{p.profile.authoring.notes.join('\n')}</p></div> : null}
     </>}
     <p>{t(reason)}</p>
-    {intent === 'access' && decision.target === 'PUBLIC' && <p>{t('release.filePublicAlone')}</p>}
-    {intent === 'access' && decision.target === 'PUBLIC' && desk.worldVisibility !== 'public' && <p>{t('release.noCatalog')}</p>}
     {role === 'voiceSample' && <p>{t('release.previewOnly')}</p>}
     {confirmUse && <label className="rps-approval"><input type="checkbox" checked={rights} onChange={e => setRights(e.target.checked)} />{t('release.approval')}</label>}
     <div className="rps-public-buttons"><Button tone="secondary" onClick={close}>{t('common.cancel')}</Button>
-      <Button tone="primary" disabled={confirmUse && !rights || !!accessReceipt && (!delivered(accessReceipt) || !known && earlier === undefined)} onClick={accept}>{t(title)}</Button></div>
+      <Button tone="primary" disabled={confirmUse && !rights} onClick={accept}>{t(title)}</Button></div>
   </OverlayShell>;
 }

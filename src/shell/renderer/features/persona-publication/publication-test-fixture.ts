@@ -19,12 +19,11 @@ export async function publicationFixture(withoutMedia = false) {
   const id = source.id;
   const data = new Map<string, { body: Uint8Array; mediaType: string; sha256: string }>();
   const chosen = new Map<string, StudioSelection>();
-  const files = new Map<string, MediaReceipt>();
+  const files = new Map<string, { -readonly [K in keyof MediaReceipt]: MediaReceipt[K] }>();
   const sessions = new Map<string, string>();
   let serial = 0;
-  async function choose(role: StudioSelection['role'], seed: number) {
+  async function choose(role: StudioSelection['role'], seed: number, mime = role === 'voice' ? 'audio/wav' : 'image/png') {
     const bytes = Uint8Array.of(seed, 2, 3);
-    const mime = role === 'voice' ? 'audio/wav' : 'image/png';
     const selected: StudioSelection = {
       role, personaId: id, historyId: '01J0000000000000000000000' + seed, artifactId: 'local-asset-' + seed,
       sourceContentHash: source.contentHash, selectedAt: '2026-12-23T01:00:00Z', sha256: await hash(bytes), mime,
@@ -36,15 +35,7 @@ export async function publicationFixture(withoutMedia = false) {
   await choose('portrait', 1);
   await choose('cover', 2);
   await choose('voice', 3);
-  const list = vi.fn(async ({ prefix, cursor }: { prefix: string; cursor?: string }) => {
-    const found = Array.from(data.entries()).filter(([path]) => path.startsWith(prefix));
-    const start = Number(cursor ?? 0);
-    return { assets: found.slice(start, start + 2).map(([relativePath, record]) => ({
-      relativePath, mediaType: record.mediaType, sizeBytes: record.body.length, sha256: record.sha256,
-    })), nextCursor: start + 2 < found.length ? String(start + 2) : '' };
-  });
   const assets = {
-    list,
     async read({ relativePath }: { relativePath: string }) {
       const item = data.get(relativePath);
       if (!item) throw { code: 'not-found' };
@@ -58,13 +49,13 @@ export async function publicationFixture(withoutMedia = false) {
       return { relativePath, sha256, mediaType, sizeBytes: body.byteLength };
     },
   };
-  const state = { world: 'public', stale: false, losePut: false, loseFinalize: false, pending: false, invalidReceipt: false };
+  const state = { world: 'public', stale: false, losePut: false, loseFinalize: false, pending: false, publishing: false, invalidReceipt: false };
   const getReadiness = vi.fn(async () => ({
     personaCharacterId: id, worldId: source.worldId, sourceHash: source.sourceHash,
     contentHash: source.contentHash, contentRevision: source.contentRevision + (state.stale ? 1 : 0),
     validityStatus: source.validity.status, coverageStatus: source.materializationReadiness.status,
-    publicMediaIssues: source.profile.assets.resourceRefs.filter(r => files.get(r.refId)?.deliveryAccess !== 'PUBLIC')
-      .map(r => ({ refId: r.refId, code: 'resource_not_public', path: 'assets.resourceRefs' })),
+    publicMediaIssues: source.profile.assets.resourceRefs.filter(r => !files.get(r.refId)?.ready || files.get(r.refId)?.deliveryAccess !== 'PUBLIC')
+      .map(r => ({ refId: r.refId, code: files.get(r.refId)?.ready ? 'resource_not_public' : 'resource_not_published', path: 'assets.resourceRefs' })),
     discoveryBlockers: [...(state.world === 'public' ? [] : ['world_not_public']), ...(source.visibility === 'public' ? [] : ['source_not_public'])],
     packetBlockers: source.profile.assets.resourceRefs.length ? [] : ['profile_incomplete'],
   }));
@@ -75,20 +66,32 @@ export async function publicationFixture(withoutMedia = false) {
     expect(input.lorebookDeclaration).toEqual(source.lorebookDeclaration);
     expect(input.origin).toEqual(source.origin);
     expect(JSON.stringify(input)).not.toMatch(/local-asset|preset-one|private-route|identity\/|profileHash|profileCoverage|requestId/);
+    for (const { refId } of input.profile.assets.resourceRefs) {
+      const record = files.get(refId)!;
+      if (input.visibility === 'unlisted') continue;
+      const access = input.visibility === 'public' ? 'PUBLIC' : 'SIGNED';
+      if (access === record.deliveryAccess) continue;
+      Object.assign(record, { deliveryAccess: access, ready: !state.publishing,
+        publicationGeneration: state.publishing ? null : record.publicationGeneration! + 1,
+        deliveryState: state.publishing ? 'PUBLISHING' : 'READY' });
+    }
     source = { ...source, visibility: input.visibility, profile: { ...source.profile, ...input.profile },
       contentHash: (source.contentRevision + 1).toString(16).repeat(64), contentRevision: source.contentRevision + 1 };
     return source;
   });
   const storeMedia = vi.fn(async (input: Transfer) => {
     expect(input.baseContentRevision).toBe(source.contentRevision);
-    if (input.action === 'prepare' && !sessions.has(input.requestId)) {
+    expect(input.baseContentHash).toBe(source.contentHash);
+    const key = [input.baseContentHash, input.baseContentRevision, input.role, input.requestId].join('/');
+    if (input.action === 'prepare' && !sessions.has(key)) {
       const resourceId = 'resource-' + ++serial;
-      sessions.set(input.requestId, resourceId);
+      sessions.set(key, resourceId);
       files.set(resourceId, { resourceId, role: input.role, ready: false, publicationGeneration: null, deliveryAccess: 'SIGNED', deliveryState: 'PROCESSING',
         uploadState: 'PREPARED', mediaType: input.mediaType, sha256: input.sha256, failureCode: '', revocationNotBefore: '',
         putConfirmed: false, expiresAt: '2099-01-01T00:00:00.000Z', sizeBytes: input.sizeBytes });
     }
-    const resourceId = sessions.get(input.requestId)!;
+    const resourceId = sessions.get(key);
+    if (!resourceId) throw { reasonCode: 'NOT_FOUND' };
     expect(input.resourceId ?? resourceId).toBe(resourceId);
     const record = files.get(resourceId)!;
     if (input.action === 'upload') {
@@ -102,19 +105,11 @@ export async function publicationFixture(withoutMedia = false) {
     if (input.action === 'cancel') record.uploadState = 'CANCELED';
     return { ...record, ...(state.invalidReceipt ? { sha256: 'wrong' } : {}) };
   });
-  const inspectMedia = vi.fn(async input => ({ ...files.get(input.resourceId)! }));
-  const setAccess = vi.fn(async input => {
-    expect(Object.keys(input).sort()).toEqual(['baseContentHash','baseContentRevision','confirmed','deliveryAccess','expectedAccess','expectedPublicationGeneration','personaCharacterId','resourceId','role','sha256']);
-    const r = files.get(input.resourceId)!;
-    expect(input.confirmed).toBe(true);
-    expect(input.expectedAccess).toBe(r.deliveryAccess);
-    expect(input.sha256).toBe(r.sha256);
-    expect(r.ready).toBe(true);
-    expect(input.expectedPublicationGeneration).toBe(r.publicationGeneration);
-    r.deliveryAccess = input.deliveryAccess;
-    r.publicationGeneration = r.publicationGeneration! + 1;
-    return { ...r };
+  const inspectMedia = vi.fn(async input => {
+    if (!source.profile.assets.resourceRefs.some(ref => ref.refId === input.resourceId)) throw { reasonCode: 'NOT_FOUND' };
+    return { ...files.get(input.resourceId)! };
   });
+  const setAccess = vi.fn();
   const scope = createStudioTestScope({
     auth: {}, realm: { worldCore: { get: async () => ({ ...world, visibility: state.world }) },
       personaCharacter: { getOwned: async () => source, replace,
@@ -145,6 +140,6 @@ export async function publicationFixture(withoutMedia = false) {
     const saved = await saveDraft(scope, current, plan, latest?.etag);
     return commitReviewedPublication(scope, current, plan, saved.etag, noop);
   }
-  return { id, read, state, files, data, chosen, scope, list, inspectMedia, removeDraftBasis, choose, replace, storeMedia, setAccess, getReadiness, saveAndCommit,
+  return { id, read, state, files, data, chosen, scope, inspectMedia, removeDraftBasis, choose, replace, storeMedia, setAccess, getReadiness, saveAndCommit,
     edit: (changes: Partial<OwnerPersonaCharacter>) => { source = { ...source, ...changes }; } };
 }

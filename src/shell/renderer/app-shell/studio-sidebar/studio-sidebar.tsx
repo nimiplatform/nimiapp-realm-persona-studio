@@ -1,3 +1,4 @@
+import { personaPath, usePersonaId } from '@renderer/app-shell/persona-route.js';
 import { useStudioMedia } from '@renderer/features/portfolio/use-studio-identity.js';
 import { useStudioScope } from '@renderer/app-shell/studio-scope.js';
 import { useState } from 'react';
@@ -236,15 +237,9 @@ function StudioPreferences({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function currentPersonaId(pathname: string): string | null {
-  const match = pathname.match(/^\/portfolio\/([^/]+)/);
-  if (!match?.[1] || match[1] === 'create') return null;
-  return decodeURIComponent(match[1]);
-}
-
-function workspaceSuffix(pathname: string, personaId: string | null): string {
+function workspaceSuffix(pathname: string, personaId: string | undefined): string {
   if (!personaId) return '';
-  const prefix = `/portfolio/${encodeURIComponent(personaId)}`;
+  const prefix = personaPath(personaId);
   const suffix = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : '';
   return suffix.startsWith('/posts') || suffix.startsWith('/settings') || suffix.startsWith('/identity') ? suffix : '';
 }
@@ -263,6 +258,7 @@ export function StudioSidebar({
   const portfolioQuery = useQuery({
     queryKey: ownerPortfolioListQueryKey(),
     queryFn: () => listOwnerPortfolioPersonas(scope),
+    retry: false,
     enabled: !fixtureMode,
   });
   const worldIds = (portfolioQuery.data ?? []).map(persona => persona.worldId);
@@ -277,7 +273,7 @@ export function StudioSidebar({
   const personas = visualFixturePersonas ?? (portfolioQuery.data ?? []).map((persona) => ({
     ...persona, worldName: worldNames.get(persona.worldId) || null,
   }));
-  const selectedPersonaId = currentPersonaId(location.pathname);
+  const selectedPersonaId = usePersonaId();
   const suffix = workspaceSuffix(location.pathname, selectedPersonaId);
 
   return (
@@ -356,7 +352,7 @@ export function StudioSidebar({
                     persona={persona}
                     collapsed={collapsed}
                     active={selectedPersonaId === persona.id}
-                    onSelect={() => navigate(`/portfolio/${persona.id}${suffix}`)}
+                    onSelect={() => navigate(`${personaPath(persona.id)}${suffix}`)}
                   />
                 ))}
               </div>

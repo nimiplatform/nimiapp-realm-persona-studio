@@ -1,5 +1,5 @@
 import { extractNimiErrorFields } from '@nimiplatform/sdk';
-import type { NimiAppRuntimeClient } from '@nimiplatform/sdk/app';
+import type { NimiAppRuntimeClient, NimiPersonaMediaInput } from '@nimiplatform/sdk/app';
 import type { StudioScope } from '../../app-shell/studio-scope.js';
 import { studioWorldCardPresentation } from '../../data/studio-world-core.js';
 import { readPersonaCandidate, voiceSampleScript } from '../portfolio/creative-asset-history.js';
@@ -7,45 +7,33 @@ import { readSelection, selectionAssetPath, type IdentityRole, type StudioSelect
 import type { OwnerPersonaCharacter } from '../portfolio/portfolio-data.js';
 import { ownerConditions } from '../portfolio/portfolio-settings-client.js';
 import { reviewedMedia } from '../persona-casting/reviewed-media.js';
-import { localOriginal, readGallery, readOriginals, readIntent, type Saved, type UploadIntent } from './publication-files.js';
-import { PublicationError, roleOf, type Access, type LiveCheck, type MediaReceipt, type Official, type Review,
+import { localOriginal, readGallery, readOriginals, readIntent, sameTransferVersion, type Saved, type UploadIntent } from './publication-files.js';
+import { PublicationError, roleOf, type MediaReceipt, type Official, type Review,
   type Role, type StudioFile } from './publication-model.js';
 
-type Base = { personaCharacterId: string; baseContentHash: string; baseContentRevision: number };
-type Target = Base & { role: Role; resourceId: string };
-export type Transfer = Base & {
-  role: Role; relativePath: string; sizeBytes: number; sha256: string; mediaType: string; requestId: string;
-} & ({ action: 'prepare'; resourceId?: never } | { action: 'upload' | 'finalize' | 'status' | 'cancel'; resourceId: string });
-type NativePublication = NimiAppRuntimeClient & {
-  realm: {
-    personaCharacter: { getReadiness(id: string): Promise<LiveCheck> };
-    personaMedia: {
-      inspectMedia(target: Target): Promise<MediaReceipt>;
-      setAccess(input: Target & { sha256: string; expectedAccess: Access; deliveryAccess: Access; expectedPublicationGeneration: number; confirmed: true }): Promise<MediaReceipt>;
-      storeMedia(input: Transfer): Promise<MediaReceipt>;
-    };
-  };
-};
+export type Transfer = NimiPersonaMediaInput;
 
-// The only source is the App Shell's current SDK client. Older registered
-// packages omit all or part of these protected operations. Never issue a
-// raw command or silently substitute a profile or visibility write.
-function supportsPublication(client: NimiAppRuntimeClient): client is NativePublication {
-  if (!('auth' in client) || !('getReadiness' in client.realm.personaCharacter)
-    || typeof client.realm.personaCharacter.getReadiness !== 'function' || !('personaMedia' in client.realm)) return false;
-  const api = client.realm.personaMedia;
-  return Boolean(api && typeof api === 'object' && 'inspectMedia' in api && typeof api.inspectMedia === 'function'
-    && 'setAccess' in api && typeof api.setAccess === 'function' && 'storeMedia' in api && typeof api.storeMedia === 'function');
+function supportsPublication(client: NimiAppRuntimeClient) {
+  return !!(client.realm.personaCharacter.getReadiness && client.realm.personaMedia);
 }
+
 export function publisher(scope: StudioScope) {
   scope.signal.throwIfAborted();
-  const client = scope.client;
-  if (!supportsPublication(client)) throw new PublicationError('unsupported');
-  return client.realm;
+  const { personaCharacter, personaMedia } = scope.client.realm;
+  const { getReadiness } = personaCharacter;
+  if (!getReadiness || !personaMedia) throw new PublicationError('unsupported');
+  return { personaCharacter, personaMedia, getReadiness };
 }
-export function sourceInput(p: OwnerPersonaCharacter): Base {
+export function sourceInput(p: OwnerPersonaCharacter) {
   return { personaCharacterId: p.id, ...ownerConditions(p) };
 }
+
+export function rejectMediaReceipt(error: unknown): never {
+  const { reasonCode, code } = extractNimiErrorFields(error);
+  if ((reasonCode || code) === 'SDK_LOCAL_APP_PROJECTION_INVALID') throw new PublicationError('invalidReceipt');
+  throw error;
+}
+
 export function publicationFailure(error: unknown) {
   if (error instanceof PublicationError) return error;
   const { reasonCode, code } = extractNimiErrorFields(error);
@@ -61,7 +49,7 @@ export function publicationFailure(error: unknown) {
 }
 
 export async function getLiveCheck(scope: StudioScope, p: OwnerPersonaCharacter) {
-  const value = await publisher(scope).personaCharacter.getReadiness(p.id);
+  const value = await publisher(scope).getReadiness(p.id);
   scope.signal.throwIfAborted();
   if (value.personaCharacterId !== p.id || value.worldId !== p.worldId || value.sourceHash !== p.sourceHash ||
       value.contentHash !== p.contentHash || value.contentRevision !== p.contentRevision ||
@@ -78,7 +66,8 @@ async function verifiedFile(scope: StudioScope, role: Role, selection: StudioSel
 }
 
 export async function inspectFile(scope: StudioScope, p: OwnerPersonaCharacter, ref: { role: Role; resourceId: string }) {
-  const r = await publisher(scope).personaMedia.inspectMedia({ ...sourceInput(p), role: ref.role, resourceId: ref.resourceId });
+  const r = await publisher(scope).personaMedia.inspectMedia({ ...sourceInput(p), role: ref.role, resourceId: ref.resourceId })
+    .catch(rejectMediaReceipt);
   scope.signal.throwIfAborted();
   if (r.resourceId !== ref.resourceId || r.role !== ref.role) throw new PublicationError('invalidReceipt');
   return r;
@@ -88,16 +77,15 @@ export async function transferStatus(scope: StudioScope, p: OwnerPersonaCharacte
   if (!intent.resourceId || intent.sha256 !== file.selection.sha256) throw new PublicationError('invalidReceipt');
   const detail = await publisher(scope).personaMedia.storeMedia({ ...sourceInput(p), action: 'status',
     requestId: intent.requestId, resourceId: intent.resourceId, role: file.role, relativePath: await selectionAssetPath(file.selection),
-    mediaType: file.selection.mime, sizeBytes: file.sizeBytes, sha256: file.selection.sha256 });
+    mediaType: file.selection.mime, sizeBytes: file.sizeBytes, sha256: file.selection.sha256 }).catch(rejectMediaReceipt);
   scope.signal.throwIfAborted();
   if (detail.role !== file.role || detail.resourceId !== intent.resourceId || detail.sha256 !== intent.sha256 ||
       detail.mediaType !== file.selection.mime || detail.sizeBytes !== file.sizeBytes) throw new PublicationError('invalidReceipt');
   return detail;
 }
 
-export type FileState = { intent?: Saved<UploadIntent>; receipt?: MediaReceipt; error?: PublicationError };
-export type PriorMedia = { receipts: MediaReceipt[]; unverified: number };
-export type Desk = Review & { originalsEtag?: string; states: Map<string, FileState>; originals?: Map<string, Blob>; sampleScript?: string; prior?: PriorMedia };
+export type FileState = { bound?: boolean; intent?: Saved<UploadIntent>; receipt?: MediaReceipt; error?: PublicationError };
+export type Desk = Review & { originalsEtag?: string; originals?: Map<string, Blob>; sampleScript?: string };
 const localRoles: [IdentityRole, Role][] = [['portrait','avatar'], ['cover','profileCover'], ['voice','voiceSample']];
 
 async function inspectOfficial(scope: StudioScope, p: OwnerPersonaCharacter, live: boolean) {
@@ -173,16 +161,21 @@ export async function readPublication(scope: StudioScope, id: string, includeOri
   for (const file of selected) {
     const state: FileState = {};
     try {
+      // Local audition history can also hold AAC, outside the Realm upload formats.
+      if (file.selection.mime === 'audio/aac') throw new PublicationError('fileFormat');
+      if (file.sizeBytes > 32 * 1024 * 1024) throw new PublicationError('transferSize');
       state.intent = await readIntent(scope, file) ?? undefined;
-      const resourceId = state.intent?.value.resourceId;
-      if (resourceId && supported) {
-        const saved = official.find(r => r.refId === resourceId && r.role === file.role)?.receipt;
-        if (saved) state.receipt = saved;
-        else {
-          state.receipt = await transferStatus(scope, p, file, state.intent!.value);
+      const intent = state.intent?.value;
+      if (intent?.resourceId) {
+        const bound = official.find(r => r.refId === intent.resourceId && r.role === file.role);
+        if (bound) {
+          state.bound = true;
+          state.receipt = bound.receipt;
+          if (supported && (!bound.receipt || bound.receipt.sha256 !== file.selection.sha256 || bound.receipt.sizeBytes !== file.sizeBytes ||
+              bound.receipt.mediaType !== file.selection.mime)) throw new PublicationError('invalidReceipt');
+        } else if (supported && sameTransferVersion(intent, p)) {
+          state.receipt = await transferStatus(scope, p, file, intent);
         }
-        if (state.receipt.sha256 !== file.selection.sha256 || state.receipt.sizeBytes !== file.sizeBytes ||
-            state.receipt.mediaType !== file.selection.mime) throw new PublicationError('invalidReceipt');
       }
     } catch (error) {
       scope.signal.throwIfAborted();

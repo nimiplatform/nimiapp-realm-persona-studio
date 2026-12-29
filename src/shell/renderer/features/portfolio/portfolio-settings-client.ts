@@ -50,9 +50,6 @@ export type RealmOwnerPersonaSettings = OwnerPersonaSettingsSnapshot & {
   profile: RealmPersonaCharacterDto['profile'];
   persona: RealmPersonaCharacterDto;
 };
-type RealmOwnerPersonaSettingsUpdateInput = NimiLocalAppPersonaCharacterReplaceInput & {
-  readonly baseContentRevision: number;
-};
 export const REALM_PERSONA_VISIBILITY_SOURCE = 'Nimi App Access realm.personaCharacter.replace';
 export const PERSONA_VISIBILITY_VALUES = ['private', 'unlisted', 'public'] as const;
 
@@ -82,7 +79,7 @@ export type RealmOwnerPersonaSettingsUpdateResult =
     ok: true;
     source: typeof OWNER_SETTINGS_SAVE_SOURCE;
     truthWrite: true;
-    submitted: RealmOwnerPersonaSettingsUpdateInput;
+    submitted: NimiLocalAppPersonaCharacterReplaceInput;
     settings: RealmOwnerPersonaSettings;
   }
   | {
@@ -91,7 +88,7 @@ export type RealmOwnerPersonaSettingsUpdateResult =
     truthWrite: false;
     failure: NimiLocalAppPersonaCharacterFailureReason;
     message: string;
-    submitted: RealmOwnerPersonaSettingsUpdateInput | null;
+    submitted: NimiLocalAppPersonaCharacterReplaceInput | null;
     draft: OwnerPersonaSettingsDraft;
   };
 
@@ -241,7 +238,7 @@ export function buildPersonaCharacterReplaceInput(
   visibility: NimiLocalAppPersonaCharacterWritableVisibility,
   reviewedWorldId?: string,
   declaration = current.persona.lorebookDeclaration,
-): RealmOwnerPersonaSettingsUpdateInput {
+): NimiLocalAppPersonaCharacterReplaceInput {
   if (!declaration) {
     throw new Error('Character lorebook declaration is required before replace.');
   }
@@ -257,22 +254,6 @@ export function buildPersonaCharacterReplaceInput(
     lorebookDeclaration: declaration,
     profile,
   };
-}
-
-// The older SDK rejects baseContentRevision locally as an unknown field.
-// Never drop that condition or retry a full replacement on the old contract.
-export async function replaceReviewedEdition(
-  client: ReturnType<typeof getStudioClient>['realm']['personaCharacter'],
-  input: RealmOwnerPersonaSettingsUpdateInput,
-) {
-  try {
-    return await client.replace(input);
-  } catch (error) {
-    if (!('getReadiness' in client) && personaCharacterFailureReason(error) === 'invalid-input') {
-      throw Object.assign(new Error('Update the app to save a versioned edition.'), { reasonCode: 'capability-unavailable' });
-    }
-    throw error;
-  }
 }
 
 function isPersonaVisibilityValue(value: string): value is PersonaVisibilityValue {
@@ -345,7 +326,7 @@ export async function updateReviewedPersonaVisibility(scope: StudioScope,
     const profile = client.toProfileInput(latest.profile);
     const submitted = buildPersonaCharacterReplaceInput(readPersonaSettings(latest), profile, built.input.visibility);
     scope.signal.throwIfAborted();
-    const replaced = await replaceReviewedEdition(client, submitted);
+    const replaced = await client.replace(submitted);
     scope.signal.throwIfAborted();
     return {
       ok: true,
@@ -474,7 +455,7 @@ export async function updateReviewedOwnerPersonaSettings(scope: StudioScope,
       draft,
     };
   }
-  let submitted: RealmOwnerPersonaSettingsUpdateInput | null = null;
+  let submitted: NimiLocalAppPersonaCharacterReplaceInput | null = null;
   try {
     const client = getStudioClient(scope).realm.personaCharacter;
     const latest = await client.getOwned(personaId);
@@ -492,7 +473,7 @@ export async function updateReviewedOwnerPersonaSettings(scope: StudioScope,
       built.preview.submitted.lorebookDeclaration ?? latest.lorebookDeclaration,
     );
     scope.signal.throwIfAborted();
-    const replaced = await replaceReviewedEdition(client, submitted);
+    const replaced = await client.replace(submitted);
     scope.signal.throwIfAborted();
     return {
       ok: true,

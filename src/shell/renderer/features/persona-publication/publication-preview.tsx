@@ -1,10 +1,13 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { type ReactNode, useEffect, useState } from 'react';
 import { CheckCircle2, CircleDashed, CircleAlert, PencilLine, Globe2, Volume2 } from 'lucide-react';
 import { Button } from '@nimiplatform/kit/ui';
 import { useNavigate } from 'react-router-dom';
 import { useStudioI18n } from '../../i18n/use-studio-i18n.js';
 import type { StudioCopyKey } from '../../i18n/studio-copy.js';
-import { planFrom, chosenFiles, retainedRefs, writingReady, type Plan, type Role } from './publication-model.js';
+import { normalizeDisplaySafeHttpsUrl } from '../portfolio/persona-external-ref.js';
+import { planFrom, chosenFiles, retainedRefs, compareIds, writingReady, publicMediaReady,
+  type Official, type Plan, type Role, type StudioFile } from './publication-model.js';
 import type { Desk } from './publication-client.js';
 
 export function useMediaURL(file?: Blob) {
@@ -31,6 +34,48 @@ function GalleryImage({ blob, label }: { blob: Blob; label: string }) {
   return url ? <figure><img src={url} alt={label}/><figcaption>{label}</figcaption></figure> : null;
 }
 
+function previewAvatar(desk: Desk, files: StudioFile[], refs: Official[]): { blob?: Blob; pending?: boolean } | undefined {
+  const chosen = files.find(file => file.role === 'avatar');
+  if (chosen) return chosen;
+  const designated = desk.persona.profile.presentation.avatarResourceRef;
+  const avatar = refs.find(r => r.refId === designated &&
+    (r.role === 'avatar' || r.role === 'referenceImage' || r.role === 'portrait')) ?? refs.find(r => r.role === 'avatar');
+  if (avatar) return { blob: desk.originals?.get(avatar.refId) };
+
+  // The public card takes the first reference in saved order. New files
+  // acquire that order only once their resource IDs are available.
+  const references = refs.filter(r => r.role === 'referenceImage')
+    .map(r => ({ refId: r.refId, blob: desk.originals?.get(r.refId) }));
+  const additions = files.filter(file => file.role === 'referenceImage');
+  if (!references.length && additions.length === 1) return additions[0];
+  for (const file of additions) {
+    const refId = desk.states.get(file.key)?.receipt?.resourceId;
+    if (!refId) return { pending: true };
+    references.push({ refId, blob: file.blob });
+  }
+  if (references.length) return additions.length ? references.sort(compareIds)[0] : references[0];
+  const portrait = refs.find(r => r.role === 'portrait');
+  return portrait ? { blob: desk.originals?.get(portrait.refId) } : files.find(file => file.role === 'portrait');
+}
+
+// Public cards take the first matching external image in profile order.
+// Describe that choice without requesting the URL or showing its contents.
+function externalArtworkHint(desk: Desk, slot: 'avatar' | 'profileCover'): StudioCopyKey | undefined {
+  const kinds = slot === 'avatar' ? ['avatar', 'referenceimage', 'portrait'] : ['profilecover', 'cover'];
+  const link = desk.persona.profile.assets.externalRefs?.find(ref =>
+    kinds.includes(ref.kind.trim().toLowerCase()) && /^https?:\/\//i.test(ref.uri.trim()));
+  if (!link) return;
+  if (!normalizeDisplaySafeHttpsUrl(link.uri)) {
+    return slot === 'avatar' ? 'release.avatarLinkUnavailable' : 'release.coverLinkUnavailable';
+  }
+  if (slot === 'profileCover') return 'release.coverLink';
+  switch (link.kind.trim().toLowerCase()) {
+    case 'portrait': return 'release.avatarPortraitLink';
+    case 'referenceimage': return 'release.avatarReferenceLink';
+    default: return 'release.avatarLink';
+  }
+}
+
 export function VisitorPreview({ desk, plan }: { desk: Desk; plan: Plan }) {
   const { t } = useStudioI18n();
   const { persona: { profile } } = desk;
@@ -39,25 +84,28 @@ export function VisitorPreview({ desk, plan }: { desk: Desk; plan: Plan }) {
   const readingCurrent = current && compare;
   const shown = readingCurrent ? { ...planFrom(desk), selected: [] } : plan;
   const ref = retainedRefs(desk, shown);
-  const archived = (role: Role) => {
-    const r = ref.find(r => r.role === role);
-    return r ? desk.originals?.get(r.refId) : undefined;
-  };
-  const avatar = useMediaURL(previewFile(desk, shown, 'avatar')?.blob ?? archived('avatar'));
-  const cover = useMediaURL(previewFile(desk, shown, 'profileCover')?.blob ?? archived('profileCover'));
+  const files = chosenFiles(desk, shown);
+  const image = previewAvatar(desk, files, ref);
+  const avatar = useMediaURL(image?.blob);
+  const avatarHint = image ? image.pending ? 'release.avatarPending' : undefined : externalArtworkHint(desk, 'avatar');
+  const selectedCover = files.find(file => file.role === 'profileCover');
+  const boundCover = ref.find(r => r.role === 'profileCover' && r.refId === profile.presentation.profileCoverResourceRef)
+    ?? ref.find(r => r.role === 'profileCover');
+  const cover = useMediaURL(selectedCover?.blob ?? (boundCover && desk.originals?.get(boundCover.refId)));
+  const coverHint = selectedCover || boundCover ? undefined : externalArtworkHint(desk, 'profileCover');
   const voice = previewFile(desk, shown, 'voiceSample');
-  const url = useMediaURL(voice?.blob ?? archived('voiceSample'));
+  const boundVoice = ref.find(r => r.role === 'voiceSample');
+  const url = useMediaURL(voice?.blob ?? (boundVoice && desk.originals?.get(boundVoice.refId)));
   const gallery = [
-    ...chosenFiles(desk, shown).filter(f => f.role === 'portrait' || f.role === 'referenceImage'),
+    ...files.filter(f => f.role === 'portrait' || f.role === 'referenceImage'),
     ...ref.flatMap(r => {
       const blob = desk.originals?.get(r.refId);
       return blob && (r.role === 'portrait' || r.role === 'referenceImage') ? [{ key: r.refId, blob, role: r.role }] : [];
     }),
   ];
-  const hasBoundVoice = ref.some(r => r.role === 'voiceSample');
   return <PublicationCard name={profile.presentation.displayName} handle={profile.identity.handle} world={desk.worldName}
-    avatar={avatar} cover={cover} voice={url} readingCurrent={readingCurrent} hasBoundVoice={hasBoundVoice}
-    hasBoundAvatar={ref.some(r => r.role === 'avatar')} greeting={profile.interactionProfile.greeting} summary={profile.identity.summary}
+    avatar={avatar} cover={cover} voice={url} readingCurrent={readingCurrent} hasBoundVoice={!!boundVoice}
+    hasBoundAvatar={!!image} avatarHint={avatarHint} coverHint={coverHint} greeting={profile.interactionProfile.greeting} summary={profile.identity.summary}
     controls={compare ? <div className="rps-compare" role="group" aria-label={t('release.preview')}>
       <Button size="sm" tone={readingCurrent ? 'primary' : 'ghost'} aria-pressed={readingCurrent} onClick={() => setCurrent(true)}>{t('release.boundView')}</Button>
       <Button size="sm" tone={!readingCurrent ? 'primary' : 'ghost'} aria-pressed={!readingCurrent} onClick={() => setCurrent(false)}>{t('release.candidateView')}</Button>
@@ -73,12 +121,12 @@ type CardProps = {
   name: string; handle?: string | null; world: string;
   summary?: string | null; greeting?: string | null;
   avatar?: string | null; cover?: string | null; voice?: string;
-  hasBoundVoice?: boolean; hasBoundAvatar?: boolean; readingCurrent?: boolean;
+  hasBoundVoice?: boolean; hasBoundAvatar?: boolean; avatarHint?: StudioCopyKey; coverHint?: StudioCopyKey; readingCurrent?: boolean;
   controls?: ReactNode; children?: ReactNode;
 };
 
 export function PublicationCard({ name, handle, world, summary, greeting, avatar, cover, voice: url,
-  hasBoundAvatar, hasBoundVoice, readingCurrent, controls, children }: CardProps) {
+  hasBoundAvatar, avatarHint, coverHint, hasBoundVoice, readingCurrent, controls, children }: CardProps) {
   const { t } = useStudioI18n();
   return <article className="rps-public-card" aria-label={t('release.preview')}>
     {controls}
@@ -87,7 +135,7 @@ export function PublicationCard({ name, handle, world, summary, greeting, avatar
       <span className="rps-preview-tag">{t(readingCurrent ? 'release.boundView' : 'release.preview')}</span>
       <div className="rps-public-title">
         {avatar ? <img src={avatar} alt={t('release.role.avatar')} /> :
-          <span className="rps-public-initial" aria-label={t(hasBoundAvatar ? 'release.noLocal' : 'release.noArtwork')}>
+          <span className="rps-public-initial" aria-label={t(avatarHint ?? (hasBoundAvatar ? 'release.noLocal' : 'release.noArtwork'))}>
             {Array.from(name)[0]}
           </span>}
         <div><h2>{name}</h2>
@@ -96,6 +144,8 @@ export function PublicationCard({ name, handle, world, summary, greeting, avatar
       </div>
     </div>
     <div className="rps-public-content">
+      {avatarHint && <small>{t(avatarHint)}</small>}
+      {coverHint && <small>{t(coverHint)}</small>}
       <p>{summary || t('release.emptySummary')}</p>
       {greeting && <blockquote>{greeting}</blockquote>}
       {url ? <div className="rps-sample">
@@ -144,8 +194,8 @@ export function PublicationChecks({ desk }: { desk: Desk }) {
     <h3>{t('release.editionReview')}</h3>
     {row('release.writing', writingReady(p), t(writingReady(p) ? 'release.valid' : 'release.invalid'))}
     {row('release.coverage', ready, t(ready ? 'release.ok' : 'release.incomplete'), blockers.join(' '))}
-    {row('release.delivery', desk.official.length === 0 ? undefined : live && !live.publicMediaIssues.length,
-      t(!desk.official.length ? 'release.noFiles' : !live ? 'release.unknown' : live.publicMediaIssues.length ? 'release.invalid' : 'release.ok'),
+    {row('release.delivery', desk.official.length === 0 ? undefined : live && publicMediaReady(desk),
+      t(!desk.official.length ? 'release.noFiles' : !live ? 'release.unknown' : publicMediaReady(desk) ? 'release.ok' : 'release.unverified'),
       live && issueText(live.publicMediaIssues.map(issue => issue.code)))}
     {row('release.discovery', worldBlocked || p.visibility !== 'public' ? false : live && !live.discoveryBlockers.length,
       t(worldBlocked ? 'release.issue.world_not_public' : p.visibility !== 'public' ? 'release.sourceNotPublic'
@@ -158,7 +208,7 @@ export function PublicationChecks({ desk }: { desk: Desk }) {
       <Globe2 size={17} />
       <p>{t(worldVisibility === 'system' ? 'release.systemHint' : worldVisibility ? 'release.worldHint' : 'settings.worldUnavailable',
         { world: desk.worldName || t('release.world') })}</p>
-      <Button size="sm" tone="secondary" onClick={() => navigate('/portfolio/' + p.id + '/settings', { state: { focusWorld: true } })}>
+      <Button size="sm" tone="secondary" onClick={() => navigate(personaPath(p.id) + '/settings', { state: { focusWorld: true } })}>
         {t('release.move')}
       </Button>
     </div>}
@@ -173,7 +223,7 @@ export function WritingSummary({ desk }: { desk: Desk }) {
     <div className="rps-public-row">
       <h3>{t('release.source')}</h3>
       <Button size="sm" tone="ghost" leadingIcon={<PencilLine size={14} />}
-        onClick={() => navigate('/portfolio/' + desk.persona.id + '/settings')}>{t('release.edit')}</Button>
+        onClick={() => navigate(personaPath(desk.persona.id) + '/settings')}>{t('release.edit')}</Button>
     </div>
     <dl className="rps-writing-review">
       {([['release.identity', writing?.identity], ['release.behavior', writing?.behavior.join('\n')],

@@ -181,11 +181,11 @@ describe('owner PersonaCharacter settings client', () => {
     expect(submitted.worldId).toBe(persona.worldId);
   });
 
-  it('keeps the draft when an old client rejects the required revision and never retries', async () => {
+  it('keeps the draft and the original failure when the reviewed replacement is rejected', async () => {
     personaCharacter.replace.mockRejectedValueOnce({ reasonCode: 'invalid-input' });
     const draft = { visibility: 'unlisted' };
     const result = await updateReviewedPersonaVisibility(studioTestScope, 'persona-1', draft, visibility);
-    expect(result).toMatchObject({ ok: false, failure: 'capability-unavailable', draft });
+    expect(result).toMatchObject({ ok: false, failure: 'invalid-input', draft });
     expect(personaCharacter.replace).toHaveBeenCalledOnce();
     expect(personaCharacter.replace).toHaveBeenCalledWith(expect.objectContaining({
       baseContentHash: persona.contentHash, baseContentRevision: persona.contentRevision,

@@ -1,3 +1,4 @@
+import { personaPath } from '@renderer/app-shell/persona-route.js';
 import { useEffect, useRef, useState } from 'react';
 import { getNimiShell, type NimiAppScope } from '@nimiplatform/app-shell';
 import { useQueryClient } from '@tanstack/react-query';
@@ -50,7 +51,7 @@ export function CastingCard({ persona }: { persona: OwnerPortfolioPersonaDetail 
           : !portrait.selection ? 'cast.portrait' : 'cast.hint')}</p>
       </div>
       {local && !loading && readiness !== 'unavailable' && (needsWriting || missing || !portrait.selection
-        ? <Button tone="secondary" size="sm" onClick={() => navigate('/portfolio/' + persona.id + (needsWriting ? '/settings' : '/identity'))}>
+        ? <Button tone="secondary" size="sm" onClick={() => navigate(personaPath(persona.id) + (needsWriting ? '/settings' : '/identity'))}>
           {t(needsWriting ? 'overview.action.openSettings' : 'overview.action.openIdentity')}
         </Button>
         : <Button size="sm" tone="primary" disabled={!ready} onClick={reviewRole} trailingIcon={<ArrowUpRight size={15} />}>

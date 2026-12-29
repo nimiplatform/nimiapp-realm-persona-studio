@@ -18,7 +18,7 @@ describe('Draft Box model', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       kind: 'post-draft', title: 'draftBox.title', detail: 'draftBox.title',
-      actionPath: '/portfolio/persona-1/posts?draft=draft-1', truthBoundary: 'local-only',
+      actionPath: '/portfolio/id/persona-1/posts?draft=draft-1', truthBoundary: 'local-only',
     });
   });
 
@@ -67,7 +67,7 @@ describe('Draft Box model', () => {
       detail: 'artifact-voice-1',
       source: 'Runtime audio.synthesize',
       createdAt: '2026-06-18T01:00:00.000Z',
-      actionPath: '/portfolio/persona-1/identity',
+      actionPath: '/portfolio/id/persona-1/identity',
     }, {
       id: 'creative:image-1',
       kind: 'identity-image',
@@ -78,7 +78,7 @@ describe('Draft Box model', () => {
       detail: 'artifact-image-1',
       source: 'Runtime image.generate',
       createdAt: '2026-06-18T00:00:00.000Z',
-      actionPath: '/portfolio/persona-1/identity',
+      actionPath: '/portfolio/id/persona-1/identity',
     }]);
   });
 
@@ -147,7 +147,7 @@ describe('Draft Box model', () => {
       truthBoundary: 'local-only',
       title: 'draftBox.scheduledPostTitle',
       detail: 'Reviewed launch note',
-      actionPath: '/portfolio/persona-1/posts',
+      actionPath: '/portfolio/id/persona-1/posts',
     });
   });
 });
